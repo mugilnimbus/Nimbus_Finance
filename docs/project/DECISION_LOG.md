@@ -1,0 +1,40 @@
+# Nimbus Finance — decision log
+
+## 1.0.0 — Two public repositories
+
+**Decision:** Nimbus is two public repositories under the Apache-2.0 license.
+
+| Repository | Holds |
+|---|---|
+| [Nimbus_Finance](https://github.com/mugilnimbus/Nimbus_Finance) | Finance Android app (`android/`), personal server (`server/`), docs |
+| [Nimbus_Mobile_AI_Runtime](https://github.com/mugilnimbus/Nimbus_Mobile_AI_Runtime) | On-device LLM runtime app and its Binder client contract |
+
+**Reason:** Finance is one product with one release. The Runtime is a general on-device LLM server that any app can use, so it has its own design and release cycle.
+
+- This decision supersedes "Simplified repositories" and "Private sources, single public install hub" below.
+- Release APKs are GitHub Release files. They are not tracked in git.
+- The four earlier repositories are archived with a `-legacy` name or their original name.
+
+## 1.0.0 — Simplified repositories and focused source files
+
+The current distribution is two private Android source repositories, a public server source repository and a public APK hub with tracked dist downloads. This supersedes earlier private-server and image-only publishing plans. No CI, publisher credentials, SBOM plugin or scripted container audit is configured. Local tests, dependency verification, build tools and server backup/recovery remain.
+
+Finance assistant settings moved into AssistantSettingsCard.kt; Runtime chat/composer/rendering moved into RuntimeChatScreen.kt; server configuration and wire models moved into ServerConfig.kt and Protocol.kt. Financial semantics, persistent schemas and app signing identities are unchanged. Environment loading rejects invalid numeric bounds and empty secret files. Obsolete model/thread environment settings and the duplicate download CLI are removed; model controls stay in the dashboard.
+
+Duplicate setup/GitHub guides were removed in favor of public READMEs. Build helpers no longer copy APKs into a personal OneDrive folder. Verification does not replace existing 1.0.0 APKs, restart services or test against a data-bearing phone.
+
+## 1.0.0 — Owner-directed removal of GitHub automation
+
+Removed GitHub publishing/verification/security workflows, dependency-update automation, repository audits and their supporting publishing/test scripts. This supersedes earlier automated-release decisions below. Builds and uploads are owner-operated; existing local APK builds, contract sharing, server setup, backup and restore helpers remain. No new automation may be introduced without asking the owner and receiving explicit approval. No recovery copies of the removed automation are retained.
+
+## 1.0.0 — Private sources, single public install hub
+
+The owner selected mugilnimbus/Nimbus_Finance as the only public repository. All three source repositories remain private. Public artifacts are APKs and an image-only server installation bundle, with user instructions in README and SVG architecture diagrams. Personal project references remain private and must never cross the release boundary. Publishing is a deliberate workflow with signing/digest checks and draft approval, not copying source or pushing automatically.
+
+## 1.0.0 — Nimbus 1.0.0 initial release
+
+Finance is a private, offline-first Android application. UI reads local state; encrypted persistence and a durable outbox protect offline changes. Financial calculations use deterministic integer-money projections. The assistant exposes read-only validated tools, never database writes or Settings access. Optional synchronization and inference preserve explicit trust boundaries. Entry drafts and keyboard-safe floating controls are part of the 1.0.0 experience.
+
+Public product versions begin at 1.0.0. This repository starts with a clean initial history and contains no pre-release changelog or archived release assets. Keep this log current as product intent and architecture evolve.
+
+Internal Android counters, signed package identities, protocol/library versions and database migrations remain independent compatibility mechanisms; changing a public version must not invalidate existing data or trusted-client access.

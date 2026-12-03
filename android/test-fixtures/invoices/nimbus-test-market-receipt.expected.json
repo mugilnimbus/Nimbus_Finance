@@ -1,0 +1,13 @@
+{
+  "merchant": "NIMBUS TEST MARKET",
+  "date": "2026-08-25",
+  "currency": "EUR",
+  "totalMinor": 1760,
+  "lines": [
+    { "description": "Whole Milk", "amountMinor": 240, "expectedCategory": "Food" },
+    { "description": "Brown Bread", "amountMinor": 180, "expectedCategory": "Food" },
+    { "description": "Bus Ticket", "amountMinor": 350, "expectedCategory": "Transport" },
+    { "description": "USB-C Cable", "amountMinor": 830, "expectedCategory": "Shopping" },
+    { "description": "VAT", "amountMinor": 160, "expectedCategory": "Other" }
+  ]
+}

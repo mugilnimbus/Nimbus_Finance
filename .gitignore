@@ -1,0 +1,68 @@
+# Project homes that never enter git
+/private/
+/var/
+/.worktrees/
+/graphify-out/
+
+# IDE and Gradle build output
+.idea/
+*.iml
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Credentials and signing material
+.env
+.env.*
+!.env.example
+.secrets/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Local tools and the shared AI contract folder
+/.tooling/
+/.packages/
+
+# Server runtime state: database backups, models, inference config
+# Anchored to server/ so the Android source package "data" stays tracked.
+/server/data/
+/server/models/
+
+# Build artifacts and model files
+*.apk
+*.aab
+*.aar
+*.apks
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+*.litertlm
+*.task
+*.gguf
+*.tflite
+
+# Phone and database backups
+*.nimbusbackup
+*.sjbackup
+*.dump
+*.dump.*
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+
+# Local scratch files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="exports" path="report_exports/" />
+    <cache-path name="attachments" path="shared_attachments/" />
+    <cache-path name="invoice-captures" path="invoice_captures/" />
+    <cache-path name="invoice-ai" path="invoice_ai/" />
+</paths>
