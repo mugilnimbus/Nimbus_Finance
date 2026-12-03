@@ -116,6 +116,25 @@ class FinanceAssistantTest {
     }
 
     @Test
+    fun `canonical projection reads JPY ledger amounts as hundredths like the screens`() {
+        val date = LocalDate.of(2026, 8, 25)
+        val state = FinanceState(
+            currencyCode = "JPY",
+            transactions = listOf(Transaction("yen", 100_000, TransactionType.EXPENSE, "Other", "Bank", date.toEpochDay()))
+        )
+
+        val result = FinanceQueryEngine.query(
+            CanonicalFinanceProjection().facts(state),
+            FinanceQuery(
+                dateRange = QueryDateRange(date.toEpochDay(), date.toEpochDay()),
+                directions = setOf(QueryDirection.ECONOMIC_EXPENSE)
+            )
+        )
+
+        assertEquals("1000.00", result.totals.economicExpense.amounts().single().toMajorString())
+    }
+
+    @Test
     fun `session context is small and contains no database entities`() {
         val context = FinanceAssistantTools.contextJson(FinanceState(), "HOME", LocalDate.of(2026, 8, 26), 2)
 

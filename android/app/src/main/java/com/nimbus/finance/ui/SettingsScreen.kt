@@ -58,6 +58,7 @@ import com.nimbus.finance.data.accountName
 import com.nimbus.finance.data.encryptBackup
 import com.nimbus.finance.data.decryptBackup
 import com.nimbus.finance.data.isEncryptedBackup
+import com.nimbus.finance.domain.ledgerCurrencyCodeOrNull
 import com.nimbus.finance.ui.theme.themeAccentPalette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -398,7 +399,9 @@ fun SettingsScreen(
                 if (sync.accountUsername != null) Text("Signed in as @${sync.accountUsername}", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(owner, { owner = it }, label = { Text("Name") }, supportingText = { Text("Shown to friends inside shared groups") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(currency, { currency = it.uppercase().take(3) }, label = { Text("Currency code") }, supportingText = { Text("Examples: EUR, GBP, USD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                val currencyValid = ledgerCurrencyCodeOrNull(currency) != null
+                val currencyError = currency.length == 3 && !currencyValid
+                OutlinedTextField(currency, { currency = it.uppercase().take(3) }, label = { Text("Currency code") }, supportingText = { Text(if (currencyError) "Not a known ISO currency code" else "Examples: EUR, GBP, USD") }, isError = currencyError, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = {
@@ -407,7 +410,7 @@ fun SettingsScreen(
                                 .onFailure { message = it.message ?: "Profile could not be updated" }
                         }
                     },
-                    enabled = owner.isNotBlank() && currency.length == 3,
+                    enabled = owner.isNotBlank() && currencyValid,
                     modifier = Modifier.align(Alignment.End)
                 ) { Text("Save") }
             }

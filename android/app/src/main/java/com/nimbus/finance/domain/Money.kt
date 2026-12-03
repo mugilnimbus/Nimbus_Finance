@@ -33,8 +33,22 @@ data class CurrencyUnit(
             require(digits >= 0) { "$normalized does not define an ordinary minor unit" }
             return CurrencyUnit(normalized, digits)
         }
+
+        /**
+         * The unit the ledger stores: a real ISO-4217 code with amounts kept in
+         * hundredths, whatever the currency's own minor unit. Entry, display,
+         * CSV, reminders and invoices all use this scale.
+         */
+        fun ledger(code: String): CurrencyUnit = CurrencyUnit(iso(code).code, LEDGER_MINOR_UNIT_DIGITS)
     }
 }
+
+/** Every stored ledger amount is in hundredths of the profile currency. */
+const val LEDGER_MINOR_UNIT_DIGITS = 2
+
+/** Returns the normalized ISO-4217 code, or null when it is not an ordinary currency. */
+fun ledgerCurrencyCodeOrNull(raw: String): String? =
+    runCatching { CurrencyUnit.ledger(raw).code }.getOrNull()
 
 /** Exact signed money. Floating-point values are never accepted. */
 @Serializable

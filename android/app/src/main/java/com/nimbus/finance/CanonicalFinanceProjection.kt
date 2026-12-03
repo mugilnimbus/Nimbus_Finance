@@ -35,7 +35,7 @@ class CanonicalFinanceProjection {
     }
 
     private fun buildFacts(state: FinanceState): List<FinanceFact> {
-        val currency = CurrencyUnit.iso(state.currencyCode)
+        val currency = CurrencyUnit.ledger(state.currencyCode)
         val zoneId = ZoneId.systemDefault().id
         val allLines = reportLines(
             state,

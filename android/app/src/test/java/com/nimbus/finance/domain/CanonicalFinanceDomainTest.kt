@@ -1,6 +1,7 @@
 package com.nimbus.finance.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -18,6 +19,24 @@ class CanonicalFinanceDomainTest {
         assertTrue(runCatching { Money.fromMajor("12.345", eur) }.isFailure)
         assertTrue(runCatching { Money(100, eur) + Money(100, CurrencyUnit.iso("USD")) }.isFailure)
         assertTrue(runCatching { Money(Long.MAX_VALUE, eur) + Money(1, eur) }.isFailure)
+    }
+
+    @Test
+    fun `ledger currency stores hundredths for every ISO currency`() {
+        assertEquals(2, CurrencyUnit.ledger("JPY").minorUnitDigits)
+        assertEquals(2, CurrencyUnit.ledger("KWD").minorUnitDigits)
+        assertEquals("EUR", CurrencyUnit.ledger(" eur ").code)
+        assertEquals("1000.00", Money(100_000, CurrencyUnit.ledger("JPY")).toMajorString())
+    }
+
+    @Test
+    fun `ledger currency rejects codes that are not ISO 4217 money`() {
+        assertTrue(runCatching { CurrencyUnit.ledger("ABC") }.isFailure)
+        assertTrue(runCatching { CurrencyUnit.ledger("EURO") }.isFailure)
+        assertTrue(runCatching { CurrencyUnit.ledger("XXX") }.isFailure)
+        assertEquals("JPY", ledgerCurrencyCodeOrNull(" jpy "))
+        assertNull(ledgerCurrencyCodeOrNull("ABC"))
+        assertNull(ledgerCurrencyCodeOrNull("EURO"))
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nimbus.finance.data.*
+import com.nimbus.finance.domain.ledgerCurrencyCodeOrNull
 import com.nimbus.finance.sync.SyncManager
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -698,13 +699,13 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         syncManager.schedule()
     }
 
-    fun updateCurrency(code: String) {
-        val clean = code.trim().uppercase().take(3)
-        if (clean.length == 3) {
-            val profile = ProfilePayload(state.value.ownerName, clean, state.value.monthStartDay)
-            repository.update(listOf(FinanceRepository.upsert("PROFILE", FinanceRepository.stableId("profile"), "PERSONAL", "SELF", json.encodeToString(profile)))) { it.copy(currencyCode = clean) }
-            syncManager.schedule()
-        }
+    /** Saves the profile currency; returns false and changes nothing for a non-ISO code. */
+    fun updateCurrency(code: String): Boolean {
+        val clean = ledgerCurrencyCodeOrNull(code) ?: return false
+        val profile = ProfilePayload(state.value.ownerName, clean, state.value.monthStartDay)
+        repository.update(listOf(FinanceRepository.upsert("PROFILE", FinanceRepository.stableId("profile"), "PERSONAL", "SELF", json.encodeToString(profile)))) { it.copy(currencyCode = clean) }
+        syncManager.schedule()
+        return true
     }
 
     fun updateColorTheme(theme: AppColorTheme) {
@@ -753,7 +754,10 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { done(syncManager.usernameAvailability(serverUrl, username)) }
     }
     fun saveProfile(name: String, currency: String, done: (Result<Unit>) -> Unit = {}) {
-        updateCurrency(currency)
+        if (!updateCurrency(currency)) {
+            done(Result.failure(IllegalArgumentException("Enter a valid ISO currency code, such as EUR, USD or INR")))
+            return
+        }
         if (syncManager.currentUser() == null) {
             updateOwnerName(name)
             done(Result.success(Unit))

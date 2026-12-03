@@ -480,7 +480,7 @@ private fun MoneyBag.toJson(): JSONArray = JSONArray(amounts().map { amount ->
 })
 
 private fun toolMoney(minor: Long, currencyCode: String): String {
-    val currency = CurrencyUnit.iso(currencyCode)
+    val currency = CurrencyUnit.ledger(currencyCode)
     return "${currency.code} ${Money(minor, currency).toMajorString()}"
 }
 
