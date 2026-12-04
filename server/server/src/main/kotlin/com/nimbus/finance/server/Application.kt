@@ -78,6 +78,17 @@ fun Application.module(config: ServerConfig) {
         }
     }
 
+    intercept(ApplicationCallPipeline.Plugins) {
+        val limit = requestBodyLimit(call.request.local.uri)
+        val declared = call.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        // A chunked body has no declared size, so it could be any length; clients send Content-Length.
+        val chunked = call.request.headers[HttpHeaders.TransferEncoding] != null
+        if ((declared != null && declared > limit) || chunked) {
+            call.respond(HttpStatusCode.PayloadTooLarge, ApiError("PAYLOAD_TOO_LARGE", "The request body is too large"))
+            finish()
+        }
+    }
+
     routing {
         dashboardRoutes(config, database, dashboardAccess, abuseLimiter)
         inferenceAdminRoutes(dashboardAccess, abuseLimiter, inferenceAdmin)
@@ -203,7 +214,7 @@ fun Application.module(config: ServerConfig) {
         post("/v1/group-invites/accept") {
             val auth = call.authenticate(database) ?: return@post
             val request = call.receive<AcceptInviteRequest>()
-            if (!call.enforceRateLimit(abuseLimiter, "group-invite", "${auth.userId}:${request.code}", AUTH_IDENTITY_POLICY)) return@post
+            if (!call.enforceRateLimit(abuseLimiter, "group-invite", auth.userId.toString(), AUTH_IDENTITY_POLICY)) return@post
             val groupId = database.acceptGroupInvite(auth, request.code)
                 ?: return@post call.respond(HttpStatusCode.BadRequest, ApiError("INVALID_INVITE", "The invitation is invalid, expired, or already used"))
             call.respond(AcceptInviteResponse(groupId.toString(), true))
@@ -491,7 +502,8 @@ class Database(config: ServerConfig) : AutoCloseable {
                 if (rs.next()) UserPassword(rs.getObject(1, UUID::class.java), rs.getString(2), rs.getString(3), rs.getString(4)) else null
             }
         }
-        if (user == null || !Passwords.verify(user.passwordHash, request.password)) {
+        val passwordMatches = Passwords.verify(user?.passwordHash ?: TIMING_DUMMY_HASH, request.password) && user != null
+        if (user == null || !passwordMatches) {
             connection.audit(user?.id, "LOGIN", "FAILED")
             null
         } else {
@@ -564,7 +576,7 @@ class Database(config: ServerConfig) : AutoCloseable {
         if (invite.useCount >= invite.maxUses) return@tx null
         connection.prepareStatement("""
             INSERT INTO group_members(group_id,user_id,role) VALUES (?,?,'MEMBER')
-            ON CONFLICT(group_id,user_id) DO UPDATE SET left_at=NULL, role='MEMBER', joined_at=now()
+            ON CONFLICT(group_id,user_id) DO UPDATE SET left_at=NULL, joined_at=now()
         """.trimIndent()).use { it.setObject(1, invite.groupId); it.setObject(2, auth.userId); it.executeUpdate() }
         connection.prepareStatement("UPDATE group_invites SET use_count=use_count+1 WHERE id=?").use { it.setObject(1, invite.id); it.executeUpdate() }
 
@@ -582,7 +594,7 @@ class Database(config: ServerConfig) : AutoCloseable {
         tx { connection ->
             val requestIndexByOperationId = operations.mapIndexed { index, operation -> operation.operationId to index }.toMap()
             val results = orderedSyncOperations(operations)
-                .map { operation -> requestIndexByOperationId.getValue(operation.operationId) to applyOperation(connection, auth, operation) }
+                .map { operation -> requestIndexByOperationId.getValue(operation.operationId) to applyOperationOrRefuse(connection, auth, operation) }
                 .sortedBy { it.first }
                 .map { it.second }
             if (results.any { it.status !in setOf("ACCEPTED", "DUPLICATE") }) throw BatchRejected(results)
@@ -596,6 +608,13 @@ class Database(config: ServerConfig) : AutoCloseable {
         }
     }
 
+    /** Invalid data is refused for that change only, so the client can hold it aside and sync the rest. */
+    private fun applyOperationOrRefuse(connection: Connection, auth: AuthUser, operation: SyncOperation): SyncOperationResult = try {
+        applyOperation(connection, auth, operation)
+    } catch (invalid: IllegalArgumentException) {
+        SyncOperationResult(operation.operationId, "REJECTED", errorCode = "INVALID_CHANGE")
+    }
+
     private fun applyOperation(connection: Connection, auth: AuthUser, operation: SyncOperation): SyncOperationResult {
         val operationId = operation.operationId.asUuid("operationId")
         val entityId = operation.entityId.asUuid("entityId")
@@ -604,7 +623,7 @@ class Database(config: ServerConfig) : AutoCloseable {
         val action = operation.action.uppercase()
         require(action in setOf("UPSERT", "DELETE")) { "Unsupported action" }
 
-        connection.findPriorResult(operationId)?.let { return it.copy(status = "DUPLICATE") }
+        connection.findPriorResult(operationId, auth.userId)?.let { return it.copy(status = "DUPLICATE") }
 
         val scopeType = operation.scopeType.uppercase()
         require(
@@ -686,8 +705,9 @@ class Database(config: ServerConfig) : AutoCloseable {
             it.setLong(1, after); it.setObject(2, userId); it.setObject(3, userId); it.setInt(4, limit + 1)
             it.executeQuery().use { rs -> while (rs.next()) changes += rs.toChange() }
         }
-        val hasMore = changes.size > limit
-        val page = if (hasMore) changes.take(limit) else changes
+        val counted = changes.take(limit)
+        val page = withinPageBytes(counted)
+        val hasMore = changes.size > limit || page.size < counted.size
         SyncPullResponse(page, page.lastOrNull()?.serverSeq ?: after, hasMore)
     }
 
@@ -715,8 +735,9 @@ class Database(config: ServerConfig) : AutoCloseable {
             it.executeQuery().use { rs -> while (rs.next()) records += rs.toChange() }
         }
         val ordered = records.distinctBy { "${it.scopeType}:${it.scopeId}:${it.entityType}:${it.entityId}" }.sortedBy { it.serverSeq }
-        val hasMore = ordered.size > limit
-        val page = if (hasMore) ordered.take(limit) else ordered
+        val counted = ordered.take(limit)
+        val page = withinPageBytes(counted)
+        val hasMore = ordered.size > limit || page.size < counted.size
         // Advance only to a record actually returned. A concurrent write can then be picked up by normal pull without a skipped sequence.
         val cursor = page.lastOrNull()?.serverSeq ?: after
         SyncBootstrapResponse(page, cursor, hasMore)
@@ -766,8 +787,8 @@ private fun syncEntityDependencyRank(entityType: String): Int = when (entityType
     else -> 50
 }
 
-private fun Connection.findPriorResult(operationId: UUID): SyncOperationResult? = prepareStatement("SELECT server_version,server_seq,payload FROM change_log WHERE operation_id=?").use {
-    it.setObject(1, operationId); it.executeQuery().use { rs -> if (rs.next()) SyncOperationResult(operationId.toString(), "ACCEPTED", rs.getLong(1), rs.getLong(2), rs.jsonOrNull(3)) else null }
+private fun Connection.findPriorResult(operationId: UUID, actor: UUID): SyncOperationResult? = prepareStatement("SELECT server_version,server_seq,payload FROM change_log WHERE operation_id=? AND actor_user_id=?").use {
+    it.setObject(1, operationId); it.setObject(2, actor); it.executeQuery().use { rs -> if (rs.next()) SyncOperationResult(operationId.toString(), "ACCEPTED", rs.getLong(1), rs.getLong(2), rs.jsonOrNull(3)) else null }
 }
 
 private fun Connection.findEntity(type: String, id: UUID, scopeType: String, scopeId: UUID): EntityRow? = prepareStatement("SELECT version,server_seq,payload FROM sync_entities WHERE entity_type=? AND entity_id=? AND scope_type=? AND scope_id=? FOR UPDATE").use {
@@ -840,8 +861,14 @@ private fun Connection.isGroupAdmin(userId: UUID, groupId: UUID): Boolean = prep
     it.setObject(1, groupId); it.setObject(2, userId); it.executeQuery().next()
 }
 
+/**
+ * Writers take one transaction-scoped lock before they draw a sequence number. Rows then commit in sequence order,
+ * so a client cursor never passes a row that commits later.
+ */
+private fun Connection.lockChangeLog() = prepareStatement("SELECT pg_advisory_xact_lock(?)").use { it.setLong(1, CHANGE_LOG_LOCK); it.execute() }
+
 private fun Connection.appendChange(operationId: UUID, auth: AuthUser, scopeType: String, scopeId: UUID, entityType: String, entityId: UUID, action: String, baseVersion: Long?, version: Long, payload: JsonElement?): Long =
-    prepareStatement("""
+    also { lockChangeLog() }.prepareStatement("""
         INSERT INTO change_log(operation_id,actor_user_id,device_session_id,scope_type,scope_id,entity_type,entity_id,action,base_version,server_version,payload)
         VALUES (?,?,?,?,?,?,?,?,?,?,?::jsonb) RETURNING server_seq
     """.trimIndent()).use {
@@ -852,7 +879,7 @@ private fun Connection.appendChange(operationId: UUID, auth: AuthUser, scopeType
     }
 
 private fun Connection.appendSystemChange(scopeType: String, scopeId: UUID, entityType: String, entityId: UUID, action: String, version: Long, payload: JsonElement?): Long =
-    prepareStatement("""
+    also { lockChangeLog() }.prepareStatement("""
         INSERT INTO change_log(operation_id,actor_user_id,device_session_id,scope_type,scope_id,entity_type,entity_id,action,server_version,payload)
         VALUES (?,NULL,NULL,?,?,?,?,?,?,?::jsonb) RETURNING server_seq
     """.trimIndent()).use {
@@ -1086,7 +1113,27 @@ private fun validateAttachments(attachments: List<AttachmentPayload>) {
 }
 
 private const val MAX_AMOUNT_MINOR = 100_000_000_000_000L
-private const val MAX_SYNC_REQUEST_BYTES = 24L * 1024L * 1024L
+internal const val MAX_SYNC_REQUEST_BYTES = 24L * 1024L * 1024L
+private const val MAX_SMALL_REQUEST_BYTES = 64L * 1024L
+internal const val MAX_PAGE_PAYLOAD_CHARS = 32L * 1024L * 1024L
+private const val CHANGE_LOG_LOCK = 0x4E494D4255534C4FL
+
+/** Only sync push carries large bodies (attachments); every other route, inference included, is small. */
+internal fun requestBodyLimit(uri: String): Long =
+    if (uri.substringBefore('?') == "/v1/sync/push") MAX_SYNC_REQUEST_BYTES else MAX_SMALL_REQUEST_BYTES
+
+/** Keeps at least one record so a page always advances, then stops before the payload total passes the cap. */
+internal fun withinPageBytes(records: List<SyncChange>, maxChars: Long = MAX_PAGE_PAYLOAD_CHARS): List<SyncChange> {
+    var total = 0L
+    val kept = mutableListOf<SyncChange>()
+    for (record in records) {
+        val size = record.payload?.toString()?.length?.toLong() ?: 0L
+        if (kept.isNotEmpty() && total + size > maxChars) break
+        kept += record
+        total += size
+    }
+    return kept
+}
 private const val MAX_ATTACHMENT_BYTES = 5L * 1024L * 1024L
 private const val MAX_ATTACHMENT_BASE64_CHARS = 7_000_000
 
@@ -1095,3 +1142,6 @@ private data class EntityRow(val version: Long, val serverSeq: Long, val payload
 private data class GroupPayloadRow(val entityType: String, val entityId: UUID, val version: Long, val payload: JsonElement)
 private data class ChangePayloadRow(val serverSeq: Long, val entityType: String, val payload: JsonElement)
 private data class GroupInviteRow(val id: UUID, val groupId: UUID, val maxUses: Int, val useCount: Int)
+
+/** Login checks an unknown username against this hash, so it takes as long as a wrong password. */
+private val TIMING_DUMMY_HASH: String by lazy { Passwords.hash(randomToken()) }

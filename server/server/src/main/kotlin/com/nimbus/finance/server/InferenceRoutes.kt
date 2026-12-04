@@ -13,7 +13,10 @@ import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,6 +49,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 private val inferenceJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 private const val MAX_INFERENCE_REQUEST_BYTES = 64 * 1024
+private const val UPSTREAM_IDLE_MILLIS = 120_000L
 private const val MAX_SESSION_PROMPT_CHARS = 32_000
 private const val MAX_INPUT_CHARS = 20_000
 
@@ -436,9 +440,13 @@ internal fun Route.inferenceRoutes(
         val upstreamBody = buildUpstreamResponsesRequest(session, combinedHistory).toString()
         val stream = try {
             withContext(Dispatchers.IO) { upstream.open(upstreamBody) }
-        } catch (failure: Throwable) {
+        } catch (failure: CancellationException) {
             sessions.fail(session)
             throw failure
+        } catch (failure: Exception) {
+            sessions.fail(session)
+            environment.log.warn("Inference upstream could not be reached: {}", failure.javaClass.simpleName)
+            return@post call.respond(HttpStatusCode.ServiceUnavailable, ApiError("INFERENCE_UNAVAILABLE", "The private model is not reachable. Try again shortly."))
         }
         if (stream.statusCode !in 200..299) {
             val upstreamError = withContext(Dispatchers.IO) { stream.use { it.body.bufferedReader().readText().take(1_000) } }
@@ -461,7 +469,16 @@ internal fun Route.inferenceRoutes(
                             }
                         }.onSuccess { lines.close() }.onFailure(lines::close)
                     }
-                    for (line in lines) {
+                    while (true) {
+                        // A stalled model would block the reader forever; closing the stream ends the read.
+                        val next = withTimeoutOrNull(UPSTREAM_IDLE_MILLIS) { lines.receiveCatching() }
+                        if (next == null) {
+                            stream.close()
+                            write("event: error\ndata: {\"type\":\"error\",\"code\":\"INFERENCE_STALLED\"}\n\n")
+                            flush()
+                            break
+                        }
+                        val line = next.getOrNull() ?: break
                         var forwarded = line
                         var forwardLine = true
                         if (line.startsWith("data:")) {
@@ -503,7 +520,7 @@ internal fun Route.inferenceRoutes(
                             if (line.isEmpty()) flush()
                         }
                     }
-                    producer.join()
+                    producer.cancelAndJoin()
                 }
             }
             if (completed) sessions.complete(session, inputItem, outputItems, usage) else sessions.fail(session)
