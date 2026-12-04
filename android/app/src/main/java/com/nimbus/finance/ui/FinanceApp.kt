@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nimbus.finance.AssistantEntryDraft
+import com.nimbus.finance.AssistantEntrySource
 import com.nimbus.finance.FinanceViewModel
 import com.nimbus.finance.NimbusLink
 import com.nimbus.finance.ui.theme.NimbusTheme
@@ -36,6 +38,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.nimbus.finance.data.decryptBackup
 import com.nimbus.finance.data.isEncryptedBackup
 import com.nimbus.finance.data.incomeCategories
+import com.nimbus.finance.data.DEFAULT_BANK_ACCOUNT_ID
 import com.nimbus.finance.availableExpenseCategories
 import com.nimbus.finance.categoryHistoryExamples
 
@@ -164,6 +167,7 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: NimbusL
         var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }
         var addMenu by remember { mutableStateOf(false) }
         var editingTransaction by remember { mutableStateOf<com.nimbus.finance.data.Transaction?>(null) }
+        var assistantReview by remember { mutableStateOf<AssistantEntryDraft?>(null) }
         var addTransactionSetId by remember { mutableStateOf<String?>(null) }
         var sharedGroup by remember { mutableStateOf<com.nimbus.finance.data.FriendGroup?>(null) }
         var addTransfer by remember { mutableStateOf(false) }
@@ -309,7 +313,12 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: NimbusL
                 onConfirm = viewModel::confirmAssistantAction,
                 onCancel = viewModel::cancelAssistantAction,
                 onClear = viewModel::clearAssistantConversation,
-                onOpenRuntime = { viewModel.openAssistantRuntime() }
+                onOpenRuntime = { viewModel.openAssistantRuntime() },
+                currencyCode = state.currencyCode,
+                accounts = state.financialAccounts,
+                onPhoto = viewModel::scanAssistantPhoto,
+                onReview = { assistantReview = assistantState.entryDraft },
+                onDraftAccount = viewModel::changeAssistantDraftAccount
             )
         }
 
@@ -326,23 +335,70 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: NimbusL
                 AddTarget.INVESTMENT -> tab = AppTab.INVESTMENTS
             }
         }
+        val incomeChoices = (incomeCategories + state.categories.filter { it.type == com.nimbus.finance.data.TransactionType.INCOME && it.active }.map { it.name }).distinctBy { it.lowercase() }
         if (scanInvoice) {
             InvoiceScannerSheet(
                 currencyCode = state.currencyCode,
-                categories = (state.availableExpenseCategories() + incomeCategories).distinctBy { it.lowercase() },
+                categories = state.availableExpenseCategories(),
+                incomeCategories = incomeChoices,
                 history = state.categoryHistoryExamples(),
                 accounts = state.financialAccounts,
                 scanMode = state.invoiceScanMode,
                 onDismiss = { scanInvoice = false },
                 onSave = viewModel::saveScannedInvoice,
-                onSaved = { count ->
+                onSaved = { _, warning ->
                     scanInvoice = false
-                    coroutineScope.launch { snackbarHostState.showSnackbar("Invoice saved as one itemized payment") }
+                    coroutineScope.launch { snackbarHostState.showSnackbar(warning ?: "Invoice saved as one itemized payment") }
                 }
+            )
+        }
+        // "Review and edit" on an assistant card opens the normal editor with the prepared values.
+        assistantReview?.takeIf { it.source == AssistantEntrySource.PHOTO && it.analysis != null }?.let { draft ->
+            InvoiceScannerSheet(
+                currencyCode = state.currencyCode,
+                categories = state.availableExpenseCategories(),
+                incomeCategories = incomeChoices,
+                history = state.categoryHistoryExamples(),
+                accounts = state.financialAccounts,
+                scanMode = state.invoiceScanMode,
+                onDismiss = { assistantReview = null },
+                onSave = viewModel::saveScannedInvoice,
+                onSaved = { _, warning ->
+                    assistantReview = null
+                    viewModel.assistantDraftReviewed(warning)
+                },
+                initialUri = draft.imageUri,
+                initialAnalysis = draft.analysis,
+                initialAccount = draft.accountId.ifBlank { null }
             )
         }
         if (selectGroup) SelectItemDialog("Choose shared group", state.groups, { it.name }, { selectGroup = false }) { group -> selectGroup = false; sharedGroup = group }
         if (selectExpenseSet) SelectItemDialog("Choose expense set", state.expenseSets, { it.name }, { selectExpenseSet = false }) { set -> selectExpenseSet = false; addTransactionSetId = set.id }
+        assistantReview?.takeIf { it.source == AssistantEntrySource.CHAT }?.let { draft ->
+            TransactionEditorSheet(
+                currencyCode = state.currencyCode,
+                customExpenseCategories = (state.budgets.map { it.category } + state.categories.filter { it.type == com.nimbus.finance.data.TransactionType.EXPENSE && it.active }.map { it.name }).distinct(),
+                customIncomeCategories = state.categories.filter { it.type == com.nimbus.finance.data.TransactionType.INCOME && it.active }.map { it.name },
+                expenseSets = state.expenseSets,
+                accounts = state.financialAccounts,
+                existing = com.nimbus.finance.data.Transaction(
+                    draft.id, draft.amountMinor, draft.type, draft.category, draft.accountId.ifBlank { DEFAULT_BANK_ACCOUNT_ID },
+                    draft.date.toEpochDay(), note = draft.note, paymentMethod = draft.paymentMethod
+                ),
+                initialExpenseSetId = null,
+                onDismiss = { assistantReview = null },
+                onSave = { edited ->
+                    val before = state.transactions.size
+                    viewModel.saveTransaction(
+                        null, edited.amountMinor, edited.type, edited.category, edited.account,
+                        edited.date, edited.note, edited.expenseSetId, edited.attachments, edited.lineItems,
+                        edited.minuteOfDay, edited.paymentMethod
+                    )
+                    assistantReview = null
+                    if (viewModel.state.value.transactions.size > before) viewModel.assistantDraftReviewed()
+                }
+            )
+        }
         if (addTransactionSetId != null || editingTransaction != null) {
             TransactionEditorSheet(
                 currencyCode = state.currencyCode,

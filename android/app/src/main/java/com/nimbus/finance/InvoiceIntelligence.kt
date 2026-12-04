@@ -13,6 +13,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeFormatterBuilder
+import java.time.format.ResolverStyle
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
@@ -46,7 +47,10 @@ data class InvoiceAnalysis(
     val recordTypeConfidence: Float = .65f,
     val recordTypeReason: String = "A merchant invoice is normally an expense",
     val transactionMinuteOfDay: Int? = null,
-    val paymentMethod: String = ""
+    val paymentMethod: String = "",
+    /** The vision model and OCR read the photo independently and found the same total. */
+    val totalCrossChecked: Boolean = false,
+    val dateDetected: Boolean = true
 ) {
     val allocatedMinor: Long get() = lines.sumOf { it.amountMinor }
     val balancesExactly: Boolean get() = totalMinor > 0 && allocatedMinor == totalMinor
@@ -81,23 +85,38 @@ fun FinanceState.categoryHistoryExamples(limit: Int = 24): List<CategoryHistoryE
         .toList()
 
 object InvoiceIntelligence {
+    /** Codes recognised next to a price. Only real codes: "tea" in "Green tea 300" is not a currency. */
+    private val currencyCodes = listOf("EUR", "USD", "GBP", "INR", "AUD", "CAD", "NZD", "SGD", "AED", "SAR", "JPY", "CNY", "CHF", "KWD", "BHD", "OMR", "QAR", "LKR", "MYR", "HKD")
+    private val codeGroup = currencyCodes.joinToString("|", "(?:", ")")
     private val itemPattern = Regex(
-        "^(.+?)\\s+(?:(?:[€£$]|[A-Z]{3})\\s*)?([-+]?\\d[\\d., ]*)(?:\\s*[A-Z]{3})?$",
-        RegexOption.IGNORE_CASE
+        "^(.+?)\\s+(?:(?:[€£$₹¥]|(?i:$codeGroup)\\b)\\s*)?([-+]?(?:\\d{1,3}(?:[,.]\\d{3})+|\\d+)(?:[.,]\\d{1,3})?)(?:\\s*(?i:$codeGroup))?$"
     )
     private val ignoredItemWords = listOf(
         "subtotal", "sub total", "total", "amount due", "balance", "change", "cash", "card",
         "visa", "mastercard", "vat", "tax", "gst", "tender", "payment", "discount", "saving",
-        "eur", "usd", "gbp", "aud", "cad", "inr"
+        "eur", "usd", "gbp", "aud", "cad", "inr", "points", "tel", "phone", "vat no", "gst no", "gstin",
+        "invoice no", "receipt no", "bill no", "qty", "auth", "ref", "terminal",
+        "tid", "mid", "approval", "a/c", "round off", "rounding", "you saved"
     )
-    private val totalWords = listOf("grand total", "amount due", "balance due", "total")
-    private val datePatterns = listOf(
-        DateTimeFormatter.ofPattern("d/M/uuuu"), DateTimeFormatter.ofPattern("d-M-uuuu"),
-        DateTimeFormatter.ofPattern("d.M.uuuu"), DateTimeFormatter.ISO_LOCAL_DATE,
-        DateTimeFormatter.ofPattern("d/M/uu"), DateTimeFormatter.ofPattern("d-M/uu"),
-        DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("d MMM uuuu").toFormatter(Locale.ENGLISH),
-        DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("d MMMM uuuu").toFormatter(Locale.ENGLISH)
+    /** Strongest label first; a later line wins only within the same label. */
+    private val totalLabels = listOf(
+        listOf("grand total", "total amount", "net payable", "amount payable"),
+        listOf("amount due", "balance due", "total due", "to pay"),
+        listOf("total")
     )
+    /** Lines that contain "total" but are not the amount paid. */
+    private val notTotalWords = listOf(
+        "subtotal", "sub total", "sub-total", "total items", "total qty", "total quantity", "total savings", "total saved",
+        "total discount", "total tax", "total vat", "total gst", "points", "before tax", "excl", "excluding"
+    )
+    private fun strict(pattern: String) = DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern)
+        .toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT)
+    private val yearFirst = strict("uuuu/M/d")
+    private val dayFirst = listOf(strict("d/M/uuuu"), strict("d/M/uu"))
+    private val monthFirstFormats = listOf(strict("M/d/uuuu"), strict("M/d/uu"))
+    private val namedMonth = listOf(strict("d MMM uuuu"), strict("d MMMM uuuu"))
+    /** Countries that write the month first in numeric dates. */
+    private val monthFirstCountries = setOf("US", "PH", "FM", "MH", "PW")
     private val dateRegex = Regex(
         "\\b(?:\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}|\\d{1,2}\\s+[A-Za-z]{3,9}\\s+\\d{4})\\b",
         RegexOption.IGNORE_CASE
@@ -118,18 +137,22 @@ object InvoiceIntelligence {
         rawText: String,
         categories: List<String>,
         history: List<CategoryHistoryExample> = emptyList(),
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        currencyCode: String? = null,
+        monthFirst: Boolean = Locale.getDefault().country in monthFirstCountries
     ): InvoiceAnalysis {
+        val fractionDigits = currencyCode?.let { code -> runCatching { java.util.Currency.getInstance(code).defaultFractionDigits }.getOrNull() } ?: 2
         val allowed = normalizedCategories(categories)
         val cleanLines = rawText.lineSequence().map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.isNotBlank() }.toList()
         val merchant = cleanLines.firstOrNull { line ->
             line.any(Char::isLetter) && line.length in 2..100 && ignoredItemWords.none { line.equals(it, true) }
         }?.take(100) ?: "Scanned invoice"
-        val detectedDate = findDate(cleanLines)
+        val foundDate = findDate(cleanLines, monthFirst)
+        val detectedDate = foundDate?.date?.takeUnless { it.isAfter(today) }
         val invoiceDate = detectedDate ?: today
-        val total = findTotal(cleanLines)
-        val parsedItems = cleanLines.mapNotNull(::parseItemLine)
+        val total = findTotal(cleanLines, fractionDigits)
+        val parsedItems = cleanLines.mapNotNull { parseItemLine(it, fractionDigits) }
         val candidates = parsedItems.map { (description, amount) ->
             categorize(description, merchant, allowed, history).let { suggestion ->
                 InvoiceLineCandidate(
@@ -165,8 +188,13 @@ object InvoiceIntelligence {
             }
             resolvedTotal in 1 until parsedSum -> warnings += "Recognised item amounts exceed the printed total. Correct the lines before saving."
         }
-        if (detectedDate == null) {
-            warnings += "No reliable invoice date was found. Today is selected; change it if needed."
+        when {
+            foundDate != null && detectedDate == null -> warnings += "The printed date ${foundDate.date} is in the future. Today is selected; check the date."
+            detectedDate == null -> warnings += "No reliable invoice date was found. Today is selected; change it if needed."
+            foundDate?.alternative != null -> warnings += "The date could be ${foundDate.date} or ${foundDate.alternative}. Check the invoice date."
+        }
+        printedCurrencies(rawText).takeIf { it.isNotEmpty() && currencyCode != null && currencyCode.uppercase() !in it }?.let { printed ->
+            warnings += "The invoice looks like it is in ${printed.sorted().joinToString(" or ")}, not $currencyCode. Amounts are not converted."
         }
         val transactionTime = cleanLines.firstNotNullOfOrNull { line ->
             timeRegex.find(line)?.let { match -> match.groupValues[1].toInt() * 60 + match.groupValues[2].toInt() }
@@ -178,7 +206,10 @@ object InvoiceIntelligence {
                 else -> null
             }
         }.orEmpty()
-        return InvoiceAnalysis(merchant, invoiceDate, resolvedTotal, candidates, rawText, warnings, transactionMinuteOfDay = transactionTime, paymentMethod = paymentMethod)
+        return InvoiceAnalysis(
+            merchant, invoiceDate, resolvedTotal, candidates, rawText, warnings,
+            transactionMinuteOfDay = transactionTime, paymentMethod = paymentMethod, dateDetected = detectedDate != null
+        )
     }
 
     fun categoryPrompt(
@@ -196,7 +227,7 @@ object InvoiceIntelligence {
             appendLine("Prefer exactly one category from ALLOWED_CATEGORIES for every item.")
             appendLine("Only when no existing category reasonably fits, keep category=Other and add one concise suggested_new_category. A suggestion is never created automatically.")
             appendLine("Also classify the whole document as exactly one of EXPENSE, INCOME, LOAN, SUBSCRIPTION, TRANSFER, OTHER.")
-            appendLine("Return JSON only: {\"record_type\":\"EXPENSE\",\"record_type_confidence\":0.9,\"record_type_reason\":\"merchant purchase\",\"transaction_date\":\"2026-08-25\",\"transaction_time\":\"14:32\",\"payment_method\":\"Visa card\",\"assignments\":[{\"index\":0,\"category\":\"Food\",\"suggested_new_category\":null,\"confidence\":0.82,\"reason\":\"short explanation\"}]}")
+            appendLine("Return JSON only: {\"record_type\":\"EXPENSE\",\"record_type_confidence\":0.9,\"record_type_reason\":\"merchant purchase\",\"transaction_date\":\"YYYY-MM-DD or null\",\"transaction_time\":\"HH:MM or null\",\"payment_method\":\"as printed or null\",\"assignments\":[{\"index\":0,\"category\":\"Food\",\"suggested_new_category\":null,\"confidence\":0.82,\"reason\":\"short explanation\"}]}")
             appendLine("ALLOWED_CATEGORIES=${Json.encodeToString(categories)}")
             appendLine("MERCHANT=${Json.encodeToString(merchant.take(100))}")
             if (documentText.isNotBlank()) appendLine("DOCUMENT_TEXT=${Json.encodeToString(documentText.take(6_000))}")
@@ -242,25 +273,35 @@ object InvoiceIntelligence {
             val reason = value["reason"]?.jsonPrimitive?.content?.trim()?.take(140).orEmpty().ifBlank { "Matched by the on-device model" }
             updated[index] = updated[index].copy(category = category, confidence = confidence, categoryReason = reason, source = CategorySuggestionSource.ON_DEVICE_LLM, suggestedNewCategory = proposed)
         }
-        val recordType = root["record_type"]?.jsonPrimitive?.content?.trim()?.uppercase()
+        val modelType = root["record_type"]?.jsonPrimitive?.content?.trim()?.uppercase()
             ?.let { value -> ScannedRecordType.entries.firstOrNull { it.name == value } }
-            ?: analysis.suggestedRecordType
+        // Most scanned documents are expenses. Saving one as income would be a silent, costly mistake,
+        // so the model may never preselect Income; it can only point it out.
+        val recordType = if (modelType == ScannedRecordType.INCOME) analysis.suggestedRecordType else modelType ?: analysis.suggestedRecordType
+        val typeWarning = if (modelType == ScannedRecordType.INCOME && analysis.suggestedRecordType != ScannedRecordType.INCOME)
+            "The local model thinks this may be income. Choose Income if that is right." else null
         val typeConfidence = root["record_type_confidence"]?.jsonPrimitive?.content?.toFloatOrNull()?.coerceIn(0f, 1f)
             ?: analysis.recordTypeConfidence
         val typeReason = root["record_type_reason"]?.jsonPrimitive?.content?.trim()?.take(160)
             ?.ifBlank { null } ?: analysis.recordTypeReason
-        val detectedDate = root["transaction_date"]?.jsonPrimitive?.content?.trim()?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        // A date printed on the invoice wins. The model's date fills a gap only, and never a future date.
+        val modelDate = root["transaction_date"]?.jsonPrimitive?.content?.trim()
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.takeUnless { it.isAfter(LocalDate.now()) }
+        val detectedDate = modelDate?.takeIf { !analysis.dateDetected }
         val detectedTime = root["transaction_time"]?.jsonPrimitive?.content?.trim()?.let(::parseTimeMinute)
         val paymentMethod = root["payment_method"]?.jsonPrimitive?.content?.trim()?.take(80)
-            ?.takeUnless { it.equals("null", true) || it.equals("unknown", true) }.orEmpty()
+            ?.takeUnless { it.equals("null", true) || it.equals("unknown", true) || it.contains(" or null") }.orEmpty()
         return analysis.copy(
+            warnings = analysis.warnings + listOfNotNull(typeWarning),
             lines = updated,
             suggestedRecordType = recordType,
             recordTypeConfidence = typeConfidence,
             recordTypeReason = typeReason,
             date = detectedDate ?: analysis.date,
-            transactionMinuteOfDay = detectedTime ?: analysis.transactionMinuteOfDay,
-            paymentMethod = paymentMethod.ifBlank { analysis.paymentMethod }
+            // Like the date: a printed time wins; the model's time fills a gap only.
+            transactionMinuteOfDay = analysis.transactionMinuteOfDay ?: detectedTime,
+            paymentMethod = analysis.paymentMethod.ifBlank { paymentMethod }
         )
     }
 
@@ -294,46 +335,102 @@ object InvoiceIntelligence {
         return Suggestion(fallback, .35f, "No reliable match; review this existing category", CategorySuggestionSource.LOCAL_RULE)
     }
 
-    private fun parseItemLine(line: String): Pair<String, Long>? {
+    private fun parseItemLine(line: String, fractionDigits: Int = 2): Pair<String, Long>? {
         val match = itemPattern.matchEntire(line) ?: return null
         val description = match.groupValues[1].trim(' ', '-', ':', '.')
         if (description.length < 2 || description.none(Char::isLetter)) return null
         val lower = description.lowercase()
-        if (ignoredItemWords.any { lower == it || lower.startsWith("$it ") }) return null
-        val amount = parseAmountMinor(match.groupValues[2]) ?: return null
+        if (ignoredItemWords.any { lower == it || lower.startsWith("$it ") || lower.startsWith("$it:") }) return null
+        if (notTotalWords.any(lower::contains) || totalLabels.flatten().any(lower::contains)) return null
+        // "Order #1234", "Bill No 5521": the number is an identifier.
+        if (Regex("(#|\\bno\\.?|\\bnumber|\\bid)$").containsMatchIn(lower)) return null
+        // Long digit runs without separators are IDs, phone or card numbers, not prices.
+        if (match.groupValues[2].count(Char::isDigit) > 9 && match.groupValues[2].none { it == '.' || it == ',' }) return null
+        val amount = parseAmountMinor(match.groupValues[2], fractionDigits) ?: return null
         return if (amount > 0) description to amount else null
     }
 
-    private fun findTotal(lines: List<String>): Long? = lines.asReversed().firstNotNullOfOrNull { line ->
-        val lower = line.lowercase()
-        if (lower.contains("subtotal") || lower.contains("sub total") || totalWords.none(lower::contains)) null
-        else itemPattern.matchEntire(line)?.groupValues?.getOrNull(2)?.let(::parseAmountMinor)
+    internal fun findTotal(lines: List<String>, fractionDigits: Int = 2): Long? {
+        totalLabels.forEach { labels ->
+            lines.asReversed().firstNotNullOfOrNull { line ->
+                val lower = line.lowercase()
+                if (notTotalWords.any(lower::contains) || labels.none(lower::contains)) null
+                else itemPattern.matchEntire(line)?.groupValues?.getOrNull(2)
+                    ?.let { parseAmountMinor(it, fractionDigits) }?.takeIf { it > 0 }
+            }?.let { return it }
+        }
+        return null
     }
 
-    private fun findDate(lines: List<String>): LocalDate? = lines.firstNotNullOfOrNull { line ->
-        dateRegex.find(line)?.value?.let { token ->
-            val normalized = if (token.any(Char::isLetter)) token else token.replace('.', '/').replace('-', '/')
-            val candidates = listOf(token, normalized)
-            candidates.firstNotNullOfOrNull { candidate ->
-                datePatterns.firstNotNullOfOrNull { formatter ->
-                    try { LocalDate.parse(candidate, formatter) } catch (_: DateTimeParseException) { null }
-                }
-            }
+    internal data class FoundDate(val date: LocalDate, val alternative: LocalDate?)
+
+    internal fun findDate(lines: List<String>, monthFirst: Boolean = false): FoundDate? = lines.firstNotNullOfOrNull { line ->
+        dateRegex.find(line)?.value?.let { token -> readDate(token, monthFirst) }
+    }
+
+    private fun readDate(token: String, monthFirst: Boolean): FoundDate? {
+        fun tryAll(text: String, formats: List<DateTimeFormatter>) = formats.firstNotNullOfOrNull { format ->
+            try { LocalDate.parse(text, format) } catch (_: DateTimeParseException) { null }
+        }
+        if (token.any(Char::isLetter)) return tryAll(token.replace(Regex("\\s+"), " "), namedMonth)?.let { FoundDate(it, null) }
+        val normalized = token.replace('.', '/').replace('-', '/')
+        if (Regex("^\\d{4}/").containsMatchIn(normalized)) return tryAll(normalized, listOf(yearFirst))?.let { FoundDate(it, null) }
+        val preferred = tryAll(normalized, if (monthFirst) monthFirstFormats else dayFirst)
+        val other = tryAll(normalized, if (monthFirst) dayFirst else monthFirstFormats)
+        return when {
+            preferred != null -> FoundDate(preferred, other?.takeIf { it != preferred })
+            other != null -> FoundDate(other, null)
+            else -> null
         }
     }
 
-    internal fun parseAmountMinor(raw: String): Long? {
+    /** ISO codes and unambiguous symbols printed on the invoice. "$" matches every dollar currency. */
+    internal fun printedCurrencies(text: String): Set<String> = buildSet {
+        val upper = text.uppercase()
+        currencyCodes.filter { Regex("\\b$it\\b").containsMatchIn(upper) }.forEach(::add)
+        if ('€' in text) add("EUR")
+        if ('£' in text) add("GBP")
+        if ('₹' in text || Regex("\\bRS\\.?\\s?\\d").containsMatchIn(upper)) add("INR")
+        if ('$' in text && none { it.endsWith("D") }) addAll(listOf("USD", "AUD", "CAD", "NZD", "SGD", "HKD"))
+    }
+
+    /**
+     * Compares two independent reads of one invoice. The read whose items balance wins; a different
+     * total or date between the reads becomes a warning, so the user must review before saving.
+     */
+    fun crossCheck(primary: InvoiceAnalysis, second: InvoiceAnalysis): InvoiceAnalysis {
+        val chosen = if (!primary.balancesExactly && second.balancesExactly) second else primary
+        val other = if (chosen === second) primary else second
+        val warnings = chosen.warnings.toMutableList()
+        var agreed = false
+        if (chosen.totalMinor > 0 && other.totalMinor > 0) {
+            if (chosen.totalMinor == other.totalMinor) agreed = true
+            else warnings += "Two reads found different totals (${minorText(chosen.totalMinor)} and ${minorText(other.totalMinor)}). Check the printed total."
+        }
+        if (chosen.dateDetected && other.dateDetected && chosen.date != other.date) {
+            warnings += "Two reads found different dates (${chosen.date} and ${other.date}). Check the invoice date."
+        }
+        return chosen.copy(warnings = warnings, totalCrossChecked = agreed)
+    }
+
+    /**
+     * Reads a printed amount into ledger hundredths. With [fractionDigits] 3 (for example KWD),
+     * a separator followed by exactly three digits is a decimal point, not a thousands separator.
+     */
+    internal fun parseAmountMinor(raw: String, fractionDigits: Int = 2): Long? {
         var clean = raw.replace(Regex("[^0-9,.-]"), "")
         if (clean.isBlank()) return null
         val comma = clean.lastIndexOf(',')
         val dot = clean.lastIndexOf('.')
+        val decimals = if (fractionDigits >= 3) 1..3 else 1..2
+        val single = if (comma >= 0 && dot < 0) comma else if (dot >= 0 && comma < 0) dot else -1
         clean = when {
             comma >= 0 && dot >= 0 -> {
                 val decimal = maxOf(comma, dot)
                 clean.substring(0, decimal).replace(".", "").replace(",", "") + "." + clean.substring(decimal + 1)
             }
-            comma >= 0 && clean.length - comma - 1 in 1..2 -> clean.replace(".", "").replace(',', '.')
-            dot >= 0 && clean.length - dot - 1 in 1..2 -> clean.replace(",", "")
+            single >= 0 && clean.count { it == clean[single] } == 1 && clean.length - single - 1 in decimals ->
+                clean.substring(0, single) + "." + clean.substring(single + 1)
             else -> clean.replace(".", "").replace(",", "")
         }
         return runCatching { BigDecimal(clean).setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact() }.getOrNull()

@@ -4,7 +4,7 @@
 
 Nimbus Finance is an offline-first Android finance app. Your ledger stays on your phone, sync runs on a server you own, and AI runs on your phone or your own computer.
 
-How it works: the app calculates every amount itself with exact integer money. The optional AI assistant reads those results through read-only tools, so it can explain your finances but never change or invent them.
+How it works: the app calculates every amount itself with exact integer money. The optional AI assistant reads those results through Finance tools, so it can explain your finances but never invent them. It can prepare a new entry from chat or an invoice photo; you check the card and tap Save.
 
 ```bash
 git clone https://github.com/mugilnimbus/Nimbus_Finance.git

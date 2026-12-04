@@ -125,6 +125,33 @@ fun nextScheduledDue(payment: ScheduledPayment): LocalDate? {
     return null
 }
 
+/**
+ * Keeps paid occurrences paid when an edit moves the start date or changes the interval.
+ * Each date already paid marks the new occurrence nearest to it, if that occurrence is less than half an
+ * interval away. An edit that keeps the timing keeps the completed dates unchanged.
+ */
+fun rebaseScheduledCompletions(previous: ScheduledPayment, edited: ScheduledPayment): ScheduledPayment {
+    val timingChanged = previous.startEpochDay != edited.startEpochDay ||
+        previous.intervalCount != edited.intervalCount || previous.intervalUnit != edited.intervalUnit
+    val paidDates = (previous.completedDueEpochDays + listOfNotNull(previous.lastCompletedDueEpochDay)).distinct()
+    if (!timingChanged) return edited.copy(
+        completedDueEpochDays = previous.completedDueEpochDays,
+        lastCompletedDueEpochDay = previous.lastCompletedDueEpochDay
+    )
+    val paidThrough = paidDates.maxOrNull() ?: return edited.copy(completedDueEpochDays = emptyList(), lastCompletedDueEpochDay = null)
+    val start = LocalDate.ofEpochDay(edited.startEpochDay)
+    val paid = buildList {
+        for (occurrence in 0 until 20_000) {
+            val due = occurrenceFrom(start, occurrence, edited.intervalCount, edited.intervalUnit).toEpochDay()
+            val next = occurrenceFrom(start, occurrence + 1, edited.intervalCount, edited.intervalUnit).toEpochDay()
+            val halfInterval = (next - due) / 2.0
+            if (due - halfInterval > paidThrough) break
+            if (paidDates.any { kotlin.math.abs(it - due) < halfInterval }) add(due)
+        }
+    }
+    return edited.copy(completedDueEpochDays = paid, lastCompletedDueEpochDay = paid.maxOrNull())
+}
+
 fun completeScheduledOccurrence(payment: ScheduledPayment, dueEpochDay: Long): ScheduledPayment {
     val completed = (payment.completedDueEpochDays + listOfNotNull(payment.lastCompletedDueEpochDay) + dueEpochDay).distinct().sorted()
     return payment.copy(completedDueEpochDays = completed, lastCompletedDueEpochDay = completed.maxOrNull())

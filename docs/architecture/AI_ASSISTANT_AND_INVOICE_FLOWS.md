@@ -1,6 +1,6 @@
 # Finance assistant and invoice AI architecture
 
-Status: **Selectable retained on-device/private-server transport and read-only Finance tool layer implemented**
+Status: **Selectable retained on-device/private-server transport, Finance read tools and the entry-proposal tool implemented**
 Reviewed for: **1.0.0**
 
 This is the authoritative design and transparency reference for the Finance assistant, reusable AI Runtime, private-server inference, and invoice-scanning paths. Gemma 4 E2B interprets language and writes the final conversational response; Finance owns data access, filtering, calculations, authorization, persistence, and sync truth. Ordinary chat receives no write tools, attachments, OCR text, or raw notes.
@@ -25,7 +25,7 @@ flowchart LR
     Gemma -->|"tool call, clarification, or final answer"| Controller
     ServerModel -->|"streamed directive"| Gateway
     Gateway -->|"standard Responses events + usage"| Controller
-    Controller --> Registry["Small read-only tool registry\nstrict schemas + authorization"]
+    Controller --> Registry["Small tool registry: read tools + propose_entry\nstrict schemas + authorization"]
     Registry --> Queries["Canonical deterministic Finance queries"]
     Queries --> Room["Encrypted local Room source of truth"]
     Room --> Sync["Durable sync outbox"]

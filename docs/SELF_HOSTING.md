@@ -173,7 +173,7 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 - Tailscale protects transport. Sync is not end-to-end encrypted against the server owner, who can access server-side records.
 - Keep the dashboard owner-only. Database and model-engine ports are internal; do not enable router forwarding or Tailscale Funnel.
 - Protect the computer's storage, user account and backups. Docker/root administrators can access mounted secrets.
-- Financial AI tools are read-only. Verify important answers against app reports.
+- Financial AI tools read records and can prepare a new entry. Nothing is saved until you tap Save. Verify important answers against app reports.
 - Never commit credentials, database/model files, phone/server backups, personal documents or local agent notes.
 - Public issues must contain no personal finances, usernames, tokens, invitation codes or private addresses. If the repository offers **Security → Report a vulnerability**, use it for sensitive reports; otherwise request a private reporting channel without posting exploit details.
 - Setup/build success is not proof of security, phone connectivity, GPU compatibility or a successful restore. Check the relevant behavior on your own deployment.

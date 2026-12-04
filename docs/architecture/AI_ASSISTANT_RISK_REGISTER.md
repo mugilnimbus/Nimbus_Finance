@@ -1,9 +1,9 @@
 # Embedded finance assistant risk register
 
-Status: **assistant scope reduced to read-only; query accuracy, isolation, latency, and physical-device gates remain**
+Status: **seven read tools plus one entry-proposal tool; the user saves every entry**
 Reviewed for: **1.0.0**
 
-The assistant is a natural-language interface over deterministic read-only finance capabilities. It is not an autonomous accountant and receives no database-write, unrestricted database, repository, network, attachment, or Settings access. Write-related rows below remain requirements for the ordinary Finance command layer and a dormant checklist if assistant mutation is ever reconsidered; they are not current assistant capabilities.
+The assistant is a natural-language interface over deterministic finance capabilities. It reads through seven query tools and can prepare one new expense or income with `propose_entry`. It receives no database-write, unrestricted database, repository, network, attachment, or Settings access. A prepared entry is saved only when the user taps Save on its card or saves it from the full review screen (see the decision log). The write-related rows below apply to that confirmation path.
 
 Risk ratings prioritize possible financial corruption, privacy loss, or loss of user trust over implementation convenience.
 
@@ -39,7 +39,7 @@ Risk ratings prioritize possible financial corruption, privacy loss, or loss of 
 
 ## Required execution policy
 
-Assistant tools are deny-by-default and read-only. The registry contains only deterministic queries over authorized projections. Settings, credentials, mutation commands, session administration, backup operations, raw SQL, unrestricted file access, arbitrary network calls, attachment content, and full notes are forbidden. Authorization and data minimization are enforced in the tool implementation on every call.
+Assistant tools are deny-by-default. The registry contains deterministic queries over authorized projections and `propose_entry`, which returns an unsaved draft. Settings, credentials, mutation commands, session administration, backup operations, raw SQL, unrestricted file access, arbitrary network calls, attachment content, and full notes are forbidden. Authorization and data minimization are enforced in the tool implementation on every call.
 
 Ordinary Finance UI mutations separately use the typed command, balanced journal, outbox, receipt, and reversal boundary. A model-produced tool call is never sufficient authorization for that command service.
 
@@ -76,4 +76,4 @@ Build the assistant around repeatable evaluation rather than prompt intuition:
 - context-pressure tests covering long conversations, stale summaries, similarly named entities, pending confirmations, and attempts to smuggle instructions through retrieved financial text;
 - physical-device tests for memory, battery, thermals, background/foreground transitions, keyboard, accessibility, and voice confirmation.
 
-Nimbus 1.0.0 implements the read-only boundary: exactly seven phone-local read tools, a cached in-memory canonical projection, deterministic app-calculated totals, bounded evidence, retained Gemma 4 E2B sessions on device or through an authenticated private server, and structured self-correction for invalid tool calls. Write/proposal tools and Settings access are absent from the chat registry. Private inference adds explicit account/session ownership, memory-only prompt history, request/rate bounds, an isolated no-database model network, backend pinning, and visible session/lifetime telemetry. Physical-device UI, retained-session, correction/retry, restored-data projection, invoice OCR/PDF and image-bridge acceptance must be verified for the release. Prolonged thermal/battery testing and end-to-end private HTTPS/model-host acceptance remain separate deployment gates.
+Nimbus 1.0.0 implements the read-only boundary: exactly seven phone-local read tools, a cached in-memory canonical projection, deterministic app-calculated totals, bounded evidence, retained Gemma 4 E2B sessions on device or through an authenticated private server, and structured self-correction for invalid tool calls. `propose_entry` prepares an unsaved draft; there is no save, edit, delete or Settings tool. Private inference adds explicit account/session ownership, memory-only prompt history, request/rate bounds, an isolated no-database model network, backend pinning, and visible session/lifetime telemetry. Physical-device UI, retained-session, correction/retry, restored-data projection, invoice OCR/PDF and image-bridge acceptance must be verified for the release. Prolonged thermal/battery testing and end-to-end private HTTPS/model-host acceptance remain separate deployment gates.

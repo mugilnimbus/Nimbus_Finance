@@ -367,10 +367,13 @@ class OnDeviceInvoiceScanner(
         history: List<CategoryHistoryExample>,
         mode: InvoiceScanMode = InvoiceScanMode.ENHANCED_OCR,
         userGuidance: String = "",
+        crossCheck: Boolean = false,
+        currencyCode: String? = null,
         onProgress: (InvoiceScanProgress) -> Unit = {}
     ): Result<InvoiceAnalysis> = runCatching {
         val completed = linkedSetOf<InvoiceScanStage>()
         var fallback: String? = null
+        var ocrText: String? = null
         fun progress(stage: InvoiceScanStage, detail: String) = onProgress(InvoiceScanProgress(stage, detail, completed.toSet(), fallback))
         progress(InvoiceScanStage.PREPARING, "Checking orientation, size, and local access")
         val rawText = if (mode == InvoiceScanMode.LOCAL_VISION_AI) {
@@ -386,7 +389,11 @@ class OnDeviceInvoiceScanner(
                     prompt = "Read this receipt image. Transcribe every visible line exactly, preserving one receipt line per output line. Do not explain, summarise, categorise, use Markdown, or add text that is not visible.",
                     imageUri = shared.second,
                     maxOutputTokens = 2048
-                ).also { completed += InvoiceScanStage.AI_READING }
+                ).also {
+                    completed += InvoiceScanStage.AI_READING
+                    // A second, independent read catches a digit the vision model misread.
+                    if (crossCheck) ocrText = runCatching { enhancedOcr(uri, completed, onProgress, null) }.getOrNull()
+                }
             } catch (error: Throwable) {
                 fallback = "Vision AI was unavailable (${friendlyRuntimeError(error)}). Enhanced OCR completed the scan instead."
                 enhancedOcr(uri, completed, onProgress, fallback)
@@ -397,7 +404,10 @@ class OnDeviceInvoiceScanner(
         }
         require(rawText.isNotBlank()) { "No readable text was found. Use a sharper photo with the receipt filling the frame." }
         progress(InvoiceScanStage.PARSING, "Separating line items from totals, tax, date, and merchant")
-        var local = InvoiceIntelligence.parse(rawText, categories, history)
+        var local = InvoiceIntelligence.parse(rawText, categories, history, currencyCode = currencyCode)
+        ocrText?.takeIf { it.isNotBlank() }?.let { text ->
+            local = InvoiceIntelligence.crossCheck(local, InvoiceIntelligence.parse(text, categories, history, currencyCode = currencyCode))
+        }
         completed += InvoiceScanStage.PARSING
         progress(InvoiceScanStage.CATEGORISING, if (runtime.isInstalled()) "The local model is matching existing categories and classifying the document" else "Safe rules are matching your existing categories")
         if (runtime.isInstalled()) {

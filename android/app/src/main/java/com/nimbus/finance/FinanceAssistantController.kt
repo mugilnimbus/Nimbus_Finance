@@ -1,11 +1,18 @@
 package com.nimbus.finance
 
 import android.content.Context
+import android.net.Uri
+import com.nimbus.finance.data.TransactionType
+import com.nimbus.finance.data.incomeCategories
+import com.nimbus.finance.domain.CurrencyUnit
+import com.nimbus.finance.domain.Money
 import com.nimbus.finance.data.AssistantLocalStore
 import com.nimbus.finance.data.FinanceRepository
 import com.nimbus.finance.data.FinanceState
+import com.nimbus.finance.data.InvoiceScanMode
 import com.nimbus.finance.data.StoredPendingConfirmation
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +43,10 @@ data class AssistantUiState(
     val remoteStatus: RemoteInferenceStatus? = null,
     val remoteStatusError: String? = null,
     val pending: StoredPendingConfirmation? = null,
+    /** An entry prepared by the assistant, waiting for the user's Save. */
+    val entryDraft: AssistantEntryDraft? = null,
+    /** A plain progress line, such as the invoice scan stage. Model output never goes here. */
+    val progressLabel: String = "",
     val error: String? = null,
     val settings: FinanceAssistantSettings = FinanceAssistantSettings(),
     val telemetry: AssistantSessionTelemetry = AssistantSessionTelemetry(),
@@ -111,8 +122,8 @@ class FinanceAssistantController(
                 } ?: return@mapNotNull null
                 AssistantUiMessage(stored.id, role, stored.content, stored.state == "AUTHORITATIVE")
             }
-            // Write tools are intentionally disabled. Retire confirmations left by an
-            // older build so they can never be committed through the assistant UI.
+            // Confirmations from older builds used a different command path. Retire them;
+            // entries prepared now live only in memory until the user taps Save.
             store.activePending(id)?.let { store.setPendingState(it.id, "CANCELLED") }
             _state.value = _state.value.copy(conversationId = id, messages = messages, pending = null)
         }
@@ -176,30 +187,95 @@ class FinanceAssistantController(
     fun send(text: String, screen: String, financeState: FinanceState) {
         val clean = text.trim().take(2_000)
         if (clean.isBlank() || _state.value.busy) return
+        // Busy is set before the coroutine starts, so a quick second tap cannot send the turn twice.
+        _state.value = _state.value.copy(busy = true, partial = "", error = null)
         activeJob = scope.launch {
-            ensureConversation()
-            val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.USER, clean)
-            _state.value = _state.value.copy(messages = _state.value.messages + message, busy = true, partial = "", error = null)
-            withContext(Dispatchers.IO) { store.saveMessage(message.id, _state.value.conversationId, "USER", clean, "DELIVERED", message.id, System.currentTimeMillis()) }
-            runCatching { runToolLoop(clean, screen, financeState) }.onFailure { failure ->
-                // A failed turn can leave the session full, closed, disconnected, or
-                // waiting on an unanswered tool call. Open a fresh one next time.
-                runCatching { inferenceSession?.close() }
-                inferenceSession = null
-                val error = userError(failure)
-                addAssistantMessage(error, authoritative = false)
-                _state.value = _state.value.copy(error = error)
+            try {
+                ensureConversation()
+                val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.USER, clean)
+                _state.value = _state.value.copy(messages = _state.value.messages + message)
+                withContext(Dispatchers.IO) { store.saveMessage(message.id, _state.value.conversationId, "USER", clean, "DELIVERED", message.id, System.currentTimeMillis()) }
+                try {
+                    runToolLoop(clean, screen, financeState)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    // A failed turn can leave the session full, closed, disconnected, or
+                    // waiting on an unanswered tool call. Open a fresh one next time.
+                    runCatching { inferenceSession?.close() }
+                    inferenceSession = null
+                    val error = userError(failure)
+                    addAssistantMessage(error, authoritative = false)
+                    _state.value = _state.value.copy(error = error)
+                }
+            } finally {
+                _state.value = _state.value.copy(busy = false, partial = "", progressLabel = "")
             }
-            _state.value = _state.value.copy(busy = false, partial = "")
         }
     }
 
-    fun confirmPending() {
-        scope.launch { addAssistantMessage("Assistant write actions are disabled. Nothing was changed.", false) }
+    /** The ViewModel saves the draft through the normal Finance checks, then reports here. */
+    fun entrySaved(draft: AssistantEntryDraft, saved: Boolean, detail: String = "") {
+        if (_state.value.entryDraft?.id != draft.id) return
+        _state.value = _state.value.copy(entryDraft = if (saved) null else draft)
+        scope.launch {
+            addAssistantMessage(
+                if (saved) "Saved to your ledger." + detail.let { if (it.isBlank()) "" else " $it" }
+                else "Finance could not save this entry. ${detail.ifBlank { "Open Review to correct it." }}",
+                authoritative = saved
+            )
+        }
+    }
+
+    /** The user picked another account on the card. Finance checks it again on Save. */
+    fun changeDraftAccount(accountId: String, accountName: String) {
+        val draft = _state.value.entryDraft ?: return
+        _state.value = _state.value.copy(entryDraft = draft.copy(
+            accountId = accountId, accountName = accountName,
+            warnings = draft.warnings.filterNot { it.startsWith("No account was named") || it == "There is no active account." }
+        ))
     }
 
     fun cancelPending() {
-        _state.value = _state.value.copy(pending = null)
+        val hadDraft = _state.value.entryDraft != null
+        _state.value = _state.value.copy(pending = null, entryDraft = null)
+        if (hadDraft) scope.launch { addAssistantMessage("Cancelled. Nothing was saved.", false) }
+    }
+
+    /**
+     * Reads an invoice photo with the same pipeline as Scan invoice. When the AI Runtime is installed,
+     * the vision model and OCR read it independently and their totals are compared.
+     */
+    fun scanPhoto(uri: Uri, financeState: FinanceState, mode: InvoiceScanMode) {
+        if (_state.value.busy) return
+        _state.value = _state.value.copy(busy = true, progressLabel = "Reading the invoice", error = null, entryDraft = null)
+        activeJob = scope.launch {
+            try {
+                ensureConversation()
+                val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.USER, "Invoice photo")
+                _state.value = _state.value.copy(messages = _state.value.messages + message)
+                withContext(Dispatchers.IO) { store.saveMessage(message.id, _state.value.conversationId, "USER", message.text, "DELIVERED", message.id, System.currentTimeMillis()) }
+                // Scanned documents start as expenses, so lines get expense categories; Review can switch to Income.
+                val categories = financeState.availableExpenseCategories()
+                val scanMode = if (runtime.isInstalled()) InvoiceScanMode.LOCAL_VISION_AI else mode
+                OnDeviceInvoiceScanner(appContext).scan(
+                    uri, categories, financeState.categoryHistoryExamples(), scanMode,
+                    crossCheck = true, currencyCode = financeState.currencyCode
+                ) { progress ->
+                    _state.value = _state.value.copy(progressLabel = progress.stage.title)
+                }.onSuccess { analysis ->
+                    val draft = invoiceDraft(analysis, uri, financeState)
+                    _state.value = _state.value.copy(entryDraft = draft)
+                    addAssistantMessage(entryReadyMessage(draft) { money(it, financeState.currencyCode) } +
+                        if (draft.canSaveDirectly) "" else " Some details need your review first.", authoritative = true)
+                }.onFailure { failure ->
+                    if (failure is CancellationException) throw failure
+                    addAssistantMessage(failure.message ?: "This invoice could not be read. Try a sharper photo.", false)
+                }
+            } finally {
+                _state.value = _state.value.copy(busy = false, partial = "", progressLabel = "")
+            }
+        }
     }
 
     fun clearConversation() {
@@ -316,6 +392,7 @@ class FinanceAssistantController(
         val toolResults = StringBuilder()
         var awaitingToolCorrection = false
         var auditedUngroundedFinal = false
+        var preparedDraft: AssistantEntryDraft? = null
         repeat(_state.value.settings.maxToolCalls) {
             val parsed = runCatching { AssistantDirectiveParser.parse(raw) }
             if (parsed.isFailure) {
@@ -366,6 +443,12 @@ class FinanceAssistantController(
                         raw = response.text
                         return@repeat
                     }
+                    preparedDraft?.let { draft ->
+                        // The card is the truth; a model's wording could claim the entry was saved.
+                        trace("Entry", "Prepared an entry for the user to confirm")
+                        addAssistantMessage(entryReadyMessage(draft) { money(it, financeState.currencyCode) }, authoritative = true)
+                        return
+                    }
                     val grounded = usedFinanceData && numbersAreGrounded(directive.message, toolResults.toString())
                     trace("Answer", when {
                         grounded -> "Answered from Finance tool results"
@@ -390,11 +473,15 @@ class FinanceAssistantController(
                         assistantToolResultLimit(settings.contextTokens, settings.maxOutputTokens, settings.systemPrompt.length)
                     )
                     val status = runCatching { JSONObject(deliveredResult).optString("status") }.getOrDefault("ERROR")
+                    result.draft?.takeIf { status == "OK" }?.let { draft ->
+                        preparedDraft = draft
+                        _state.value = _state.value.copy(entryDraft = draft)
+                    }
                     if (status == "OK") {
                         usedFinanceData = true
                         toolResults.append(deliveredResult)
                         awaitingToolCorrection = false
-                        trace("Finance", "Returned validated read-only data to Gemma")
+                        trace("Finance", if (result.draft != null) "Prepared an unsaved entry" else "Returned validated read-only data to Gemma")
                     } else {
                         val retryable = runCatching { JSONObject(deliveredResult).optBoolean("retryable", false) }.getOrDefault(false)
                         awaitingToolCorrection = retryable
@@ -408,6 +495,13 @@ class FinanceAssistantController(
                     }
                     recordUsage(response.usage)
                     raw = response.text
+                    preparedDraft?.let { draft ->
+                        // The card is the result. The model's reply stays in the session history, but its
+                        // wording is not shown: it could be malformed or claim the entry was saved.
+                        trace("Entry", "Prepared an entry for the user to confirm")
+                        addAssistantMessage(entryReadyMessage(draft) { money(it, financeState.currencyCode) }, authoritative = true)
+                        return
+                    }
                 }
             }
         }
@@ -465,6 +559,31 @@ class FinanceAssistantController(
  * True when every number in the answer also appears in the Finance tool results,
  * ignoring thousands separators. Only then is the answer labelled as calculated by Finance.
  */
+/** The same format as the entry card, so the message and the card show one amount the same way. */
+private fun money(minor: Long, currencyCode: String): String = com.nimbus.finance.ui.money(minor, currencyCode)
+
+/** Turns a scanned invoice into a draft. Only a clean, balanced scan can be saved with one tap. */
+internal fun invoiceDraft(analysis: InvoiceAnalysis, uri: Uri?, state: FinanceState): AssistantEntryDraft {
+    val account = state.financialAccounts.firstOrNull { it.active }
+    val type = if (analysis.suggestedRecordType == ScannedRecordType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
+    val warnings = buildList {
+        addAll(analysis.warnings)
+        if (!analysis.balancesExactly) add("The items do not add up to the printed total.")
+        if (analysis.suggestedRecordType !in setOf(ScannedRecordType.EXPENSE, ScannedRecordType.INCOME)) {
+            add("This looks like a ${analysis.suggestedRecordType.label.lowercase()}, not a plain expense or income.")
+        }
+        if (account == null) add("There is no active account.")
+    }.distinct()
+    val categories = analysis.lines.map { it.category }.distinctBy { it.lowercase() }
+    return AssistantEntryDraft(
+        source = AssistantEntrySource.PHOTO, type = type, amountMinor = analysis.totalMinor,
+        category = categories.singleOrNull() ?: "Mixed", accountId = account?.id.orEmpty(), accountName = account?.name.orEmpty(),
+        date = analysis.date, note = analysis.merchant, paymentMethod = analysis.paymentMethod,
+        minuteOfDay = analysis.transactionMinuteOfDay, lines = analysis.lines, imageUri = uri,
+        warnings = warnings, totalCrossChecked = analysis.totalCrossChecked, analysis = analysis
+    )
+}
+
 internal fun numbersAreGrounded(message: String, toolResults: String): Boolean {
     val source = toolResults.replace(",", "")
     return Regex("\\d[\\d,]*(?:\\.\\d+)?").findAll(message)

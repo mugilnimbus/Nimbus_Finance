@@ -26,7 +26,50 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val assistantState: StateFlow<AssistantUiState> = assistant.state
 
     fun sendAssistantMessage(text: String, screen: String) = assistant.send(text, screen, state.value)
-    fun confirmAssistantAction() = assistant.confirmPending()
+    /**
+     * Saves the entry the assistant prepared, through the same checks as a manual entry.
+     * The account must still exist; a photo entry keeps its image as the attachment.
+     */
+    fun confirmAssistantAction() {
+        val draft = assistant.state.value.entryDraft ?: return
+        if (!draft.canSaveDirectly) return assistant.entrySaved(draft, false, "Open Review to check the highlighted details.")
+        if (state.value.financialAccounts.none { it.id == draft.accountId && it.active }) {
+            return assistant.entrySaved(draft, false, "The account ${draft.accountName} is no longer active.")
+        }
+        viewModelScope.launch {
+            when (draft.source) {
+                AssistantEntrySource.CHAT -> {
+                    val before = state.value.transactions.size
+                    saveTransaction(
+                        amountMinor = draft.amountMinor, type = draft.type, category = draft.category, account = draft.accountId,
+                        date = draft.date, note = draft.note, paymentMethod = draft.paymentMethod
+                    )
+                    assistant.entrySaved(draft, state.value.transactions.size > before)
+                }
+                AssistantEntrySource.PHOTO -> {
+                    val attachment = draft.imageUri?.let { com.nimbus.finance.ui.readAttachment(getApplication(), it).getOrNull() }
+                    val count = saveScannedInvoice(
+                        draft.note, draft.date, draft.accountId, draft.lines, attachment, draft.type, "", draft.minuteOfDay, draft.paymentMethod
+                    )
+                    assistant.entrySaved(draft, count > 0, if (count > 0 && draft.imageUri != null && attachment == null) "The photo was not attached." else "")
+                }
+            }
+        }
+    }
+
+    /** The assistant reads an invoice photo and prepares an entry card. */
+    fun scanAssistantPhoto(uri: android.net.Uri) = assistant.scanPhoto(uri, state.value, state.value.invoiceScanMode)
+
+    /** The user corrected the entry on the full review screen and saved it there. */
+    fun assistantDraftReviewed(detail: String? = null) {
+        val draft = assistant.state.value.entryDraft ?: return
+        assistant.entrySaved(draft, true, listOfNotNull("Saved after your review.", detail).joinToString(" "))
+    }
+
+    fun changeAssistantDraftAccount(accountId: String) {
+        val account = state.value.financialAccounts.firstOrNull { it.id == accountId && it.active } ?: return
+        assistant.changeDraftAccount(account.id, account.name)
+    }
     fun cancelAssistantAction() = assistant.cancelPending()
     fun clearAssistantConversation() = assistant.clearConversation()
     fun refreshAssistantRuntime() = assistant.refreshRuntimeStatus()
@@ -368,10 +411,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
             id = id ?: UUID.randomUUID().toString(), title = cleanTitle.take(160), amountMinor = amountMinor,
             category = category.trim().take(80), account = account.trim().take(80), startEpochDay = startDate.toEpochDay(),
             intervalCount = intervalCount, intervalUnit = intervalUnit, reminderDaysBefore = reminderDaysBefore,
-            note = note.trim().take(2_000), active = active,
-            lastCompletedDueEpochDay = existing?.lastCompletedDueEpochDay,
-            completedDueEpochDays = existing?.completedDueEpochDays.orEmpty()
-        )
+            note = note.trim().take(2_000), active = active
+        ).let { edited -> existing?.let { rebaseScheduledCompletions(it, edited) } ?: edited }
         repository.update(listOf(FinanceRepository.upsert("SCHEDULED_PAYMENT", item.id, "PERSONAL", "SELF", json.encodeToString(item)))) { current ->
             current.copy(scheduledPayments = listOf(item) + current.scheduledPayments.filterNot { it.id == item.id })
         }

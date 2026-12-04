@@ -45,9 +45,15 @@ fun InvoiceScannerSheet(
     scanMode: InvoiceScanMode,
     onDismiss: () -> Unit,
     onSave: (merchant: String, date: LocalDate, account: String, lines: List<InvoiceLineCandidate>, attachment: EntryAttachment?, type: TransactionType, scanNote: String, minuteOfDay: Int?, paymentMethod: String) -> Int,
-    onSaved: (Int) -> Unit
+    /** Called with the number of saved entries and a warning the user must still see, such as a failed attachment. */
+    onSaved: (Int, String?) -> Unit,
+    incomeCategories: List<String> = emptyList(),
+    /** An invoice the assistant already read; the sheet opens on its review. */
+    initialUri: Uri? = null,
+    initialAnalysis: InvoiceAnalysis? = null,
+    initialAccount: String? = null
 ) {
-    val draft = rememberEntryDraft("invoice")
+    val draft = rememberEntryDraft(if (initialAnalysis != null) "assistant-invoice" else "invoice")
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scanner = remember(context) { OnDeviceInvoiceScanner(context.applicationContext) }
@@ -55,7 +61,10 @@ fun InvoiceScannerSheet(
     var sourceUri by draft.remember("sourceUri") { mutableStateOf<Uri?>(null) }
     var cameraUri by draft.remember("cameraUri") { mutableStateOf<Uri?>(null) }
     var analysis by draft.remember("analysis") { mutableStateOf<InvoiceAnalysis?>(null) }
-    var account by draft.remember("account") { mutableStateOf(accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
+    var account by draft.remember("account") { mutableStateOf(initialAccount ?: accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
+    LaunchedEffect(initialAnalysis) {
+        if (initialAnalysis != null) { analysis = initialAnalysis; sourceUri = initialUri }
+    }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var attachmentWarning by draft.remember("attachmentWarning") { mutableStateOf<String?>(null) }
@@ -69,7 +78,7 @@ fun InvoiceScannerSheet(
         error = null
         analysis = null
         scope.launch {
-            scanner.scan(uri, categories, history, scanMode, scanNote) { progress = it }
+            scanner.scan(uri, categories, history, scanMode, scanNote, currencyCode = currencyCode) { progress = it }
                 .onSuccess { analysis = it }
                 .onFailure { error = it.message ?: "This invoice could not be read" }
             busy = false
@@ -115,12 +124,24 @@ fun InvoiceScannerSheet(
                         draft = draft,
                         analysis = current,
                         currencyCode = currencyCode,
-                        categories = categories,
+                        categories = if (current.suggestedRecordType == ScannedRecordType.INCOME && incomeCategories.isNotEmpty()) incomeCategories else categories,
                         accounts = accounts,
                         account = account,
                         attachmentWarning = attachmentWarning,
                         onAccount = { account = it },
-                        onAnalysis = { analysis = it },
+                        onAnalysis = { changed ->
+                            // Lines keep only categories of the chosen record type.
+                            val typeChanged = changed.suggestedRecordType != current.suggestedRecordType &&
+                                ScannedRecordType.INCOME in setOf(changed.suggestedRecordType, current.suggestedRecordType)
+                            analysis = if (!typeChanged) changed else {
+                                val allowed = if (changed.suggestedRecordType == ScannedRecordType.INCOME && incomeCategories.isNotEmpty()) incomeCategories else categories
+                                val fallback = allowed.firstOrNull { it.equals("Other", true) } ?: allowed.first()
+                                changed.copy(lines = changed.lines.map { line ->
+                                    if (allowed.any { it.equals(line.category, true) }) line
+                                    else line.copy(category = fallback, confidence = 0f, categoryReason = "Choose a category for this record type", source = CategorySuggestionSource.USER_REVIEW)
+                                })
+                            }
+                        },
                         onRescan = { analysis = null; sourceUri = null; error = null },
                         modifier = Modifier.weight(1f)
                     )
@@ -130,16 +151,19 @@ fun InvoiceScannerSheet(
                         enabled = current.balancesExactly && current.lines.isNotEmpty() && current.lines.all { it.amountMinor > 0 && it.category.isNotBlank() } &&
                             current.suggestedRecordType in setOf(ScannedRecordType.EXPENSE, ScannedRecordType.INCOME),
                         onClick = {
+                            // A second tap before the screen changes must not save the invoice twice.
+                            if (busy) return@Button
                             val uri = sourceUri
                             busy = true
                             scope.launch {
+                                var warning: String? = null
                                 val attachment = if (uri == null) null else readAttachment(context, uri)
-                                    .onFailure { attachmentWarning = "The entries were saved, but the image was not attached: ${it.message}" }
+                                    .onFailure { warning = "Saved, but the image was not attached: ${it.message}" }
                                     .getOrNull()
                                 val type = if (current.suggestedRecordType == ScannedRecordType.INCOME) TransactionType.INCOME else TransactionType.EXPENSE
                                 val count = onSave(current.merchant, current.date, account, current.lines, attachment, type, scanNote, current.transactionMinuteOfDay, current.paymentMethod)
                                 busy = false
-                                if (count > 0) { draft.clear(); onSaved(count) } else error = "The reviewed invoice could not be saved"
+                                if (count > 0) { draft.clear(); onSaved(count, warning) } else error = "The reviewed invoice could not be saved"
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(54.dp)
@@ -286,12 +310,12 @@ private fun InvoiceReview(
                         value = timeText,
                         onValueChange = { value ->
                             timeText = value.take(5)
-                            if (value.isBlank()) onAnalysis(analysis.copy(transactionMinuteOfDay = null))
-                            else InvoiceIntelligence.parseTimeMinute(value)?.let { onAnalysis(analysis.copy(transactionMinuteOfDay = it)) }
+                            // An unreadable time is left out rather than silently keeping the old time.
+                            onAnalysis(analysis.copy(transactionMinuteOfDay = if (value.isBlank()) null else InvoiceIntelligence.parseTimeMinute(value)))
                         },
                         label = { Text("Time") },
                         placeholder = { Text("14:32") },
-                        supportingText = { Text("Optional") },
+                        supportingText = { Text(if (timeText.isNotBlank() && InvoiceIntelligence.parseTimeMinute(timeText) == null) "Use HH:MM, or it is left out" else "Optional") },
                         isError = timeText.isNotBlank() && InvoiceIntelligence.parseTimeMinute(timeText) == null,
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -408,7 +432,8 @@ private fun InvoiceReview(
         }
         if (analysis.warnings.isNotEmpty() || attachmentWarning != null) item {
             AppCard(Modifier.fillMaxWidth()) {
-                Text("Check before saving", fontWeight = FontWeight.Bold)
+                Text("Found while reading the invoice", fontWeight = FontWeight.Bold)
+                Text("These notes come from the scan. The balance line above shows the current state.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 analysis.warnings.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 attachmentWarning?.let { Text("• $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
@@ -480,7 +505,7 @@ private fun InvoiceLineEditor(
     }
 }
 
-private fun createInvoiceCaptureUri(context: android.content.Context): Uri {
+internal fun createInvoiceCaptureUri(context: android.content.Context): Uri {
     val directory = File(context.cacheDir, "invoice_captures").apply { mkdirs() }
     val file = File.createTempFile("invoice-", ".jpg", directory)
     return FileProvider.getUriForFile(context, "${context.packageName}.files", file)

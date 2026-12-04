@@ -703,7 +703,7 @@ flowchart TB
     Contract --> Objects["Encrypted attachment objects\n+ relational metadata"]
     RoomNow --> Projection["In-memory canonical facts"]
     Projection --> Query["Deterministic query engine"]
-    Query --> Assistant["Seven read-only assistant tools"]
+    Query --> Assistant["Seven read tools + propose_entry"]
     Tables --> Gates{"Count/hash parity\ncalculation parity\nrollback + restore\noffline replay\nphysical phone"}
     Journal --> Gates
     Objects --> Gates

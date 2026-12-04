@@ -21,6 +21,7 @@ class SyncManager private constructor(context: Context) {
     private val sessions = SessionStore(appContext)
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
+    private val refreshMutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _uiState = MutableStateFlow(initialUiState())
     val uiState: StateFlow<SyncUiState> = _uiState.asStateFlow()
@@ -73,21 +74,7 @@ class SyncManager private constructor(context: Context) {
             _uiState.value = _uiState.value.copy(phase = SyncPhase.SYNCING, accountName = session.user.displayName, message = "Syncing…")
             repository.queueInitialUploadIfNeeded()
 
-            while (repository.syncState.value.pending.isNotEmpty()) {
-                val batch = pendingBatch(repository.syncState.value.pending)
-                val request = batch.map { pending ->
-                    SyncOperation(
-                        pending.operationId, pending.entityType, pending.entityId, pending.action,
-                        pending.scopeType, pending.scopeId,
-                        baseVersion = pending.baseVersion,
-                        payload = pending.payloadJson?.let(json::parseToJsonElement)
-                    )
-                }
-                val response = withAccess { api, token -> api.push(token, request) }
-                repository.completePush(response.results)
-                val rejected = response.results.filter { it.status !in setOf("ACCEPTED", "DUPLICATE") }
-                if (rejected.isNotEmpty()) error(rejected.first().errorCode ?: "A change needs attention")
-            }
+            pushPending(repository.syncState.value.pending)
 
             var more: Boolean
             do {
@@ -96,9 +83,12 @@ class SyncManager private constructor(context: Context) {
                 more = response.hasMore
             } while (more)
 
+            val held = repository.syncState.value.held
             _uiState.value = SyncUiState(
-                SyncPhase.UP_TO_DATE, repository.syncState.value.pending.size, sessions.load()?.user?.displayName,
-                "Up to date", System.currentTimeMillis(), sessions.load()?.user?.username, sessions.load()?.user?.id
+                if (held.isEmpty()) SyncPhase.UP_TO_DATE else SyncPhase.ATTENTION,
+                repository.syncState.value.pending.size, sessions.load()?.user?.displayName,
+                if (held.isEmpty()) "Up to date" else heldMessage(held),
+                System.currentTimeMillis(), sessions.load()?.user?.username, sessions.load()?.user?.id
             )
         }.onFailure { error ->
             val authenticationFailed = error is ApiException && error.statusCode == 401
@@ -162,9 +152,22 @@ class SyncManager private constructor(context: Context) {
 
     private suspend fun syncGroup(groupId: String) {
         sessions.load() ?: error("Sign in first")
-        while (true) {
-            val batch = pendingBatch(pendingForGroup(repository.syncState.value.pending, groupId))
-            if (batch.isEmpty()) break
+        pushPending(pendingForGroup(repository.syncState.value.pending, groupId)) { pending -> pendingForGroup(pending, groupId) }
+        repository.syncState.value.held.firstOrNull { it.operation.scopeId == groupId }?.let { error(it.errorCode) }
+    }
+
+    /**
+     * Pushes queued changes in batches. Conflicts are rebased and sent again; refused changes are held aside.
+     * Stops when the queue is empty or a round makes no progress, so one bad change never blocks the pull.
+     */
+    private suspend fun pushPending(
+        initial: List<PendingOperation>,
+        select: (List<PendingOperation>) -> List<PendingOperation> = { it }
+    ) {
+        var candidates = initial
+        repeat(MAX_PUSH_ROUNDS) {
+            val batch = pendingBatch(candidates)
+            if (batch.isEmpty()) return
             val request = batch.map { pending ->
                 SyncOperation(
                     pending.operationId, pending.entityType, pending.entityId, pending.action,
@@ -174,10 +177,9 @@ class SyncManager private constructor(context: Context) {
                 )
             }
             val response = withAccess { api, token -> api.push(token, request) }
-            repository.completePush(response.results)
-            response.results.firstOrNull { it.status !in setOf("ACCEPTED", "DUPLICATE") }?.let {
-                error(it.errorCode ?: "This group could not be synchronized")
-            }
+            val outcome = repository.completePush(response.results)
+            if (!outcome.progressed && outcome.newlyHeld.isEmpty()) return
+            candidates = select(outcome.sync.pending)
         }
     }
 
@@ -191,16 +193,21 @@ class SyncManager private constructor(context: Context) {
 
     private suspend fun <T> withAccess(block: suspend (SyncApi, String) -> T): T {
         val api = SyncApi(sessions.serverUrl)
-        var session = sessions.load() ?: error("Sign in first")
+        val session = sessions.load() ?: error("Sign in first")
         return try {
             block(api, session.accessToken)
         } catch (error: ApiException) {
             if (error.statusCode != 401) throw error
-            val refreshed = api.refresh(session.refreshToken)
-            sessions.save(refreshed)
-            session = sessions.load() ?: error("Session could not be refreshed")
-            block(api, session.accessToken)
+            block(api, refreshedToken(api, session.accessToken))
         }
+    }
+
+    /** One refresh at a time: the server rotates the refresh token, so a second parallel refresh would sign the user out. */
+    private suspend fun refreshedToken(api: SyncApi, rejectedAccessToken: String): String = refreshMutex.withLock {
+        val current = sessions.load() ?: error("Sign in first")
+        if (current.accessToken != rejectedAccessToken) return@withLock current.accessToken
+        sessions.save(api.refresh(current.refreshToken))
+        sessions.load()?.accessToken ?: error("Session could not be refreshed")
     }
 
     private suspend fun bootstrapAll() {
@@ -220,11 +227,23 @@ class SyncManager private constructor(context: Context) {
 
     companion object {
         const val WORK_NAME = "nimbus-finance-sync"
+        private const val MAX_PUSH_ROUNDS = 20
         @Volatile private var instance: SyncManager? = null
         fun get(context: Context): SyncManager = instance ?: synchronized(this) {
             instance ?: SyncManager(context).also { instance = it }
         }
     }
+}
+
+internal fun heldMessage(held: List<HeldOperation>): String {
+    val reason = when (held.last().errorCode) {
+        "NOT_GROUP_MEMBER" -> "you are no longer in that group"
+        "NOT_GROUP_ADMIN" -> "only a group admin can change that group"
+        "INVALID_CHANGE" -> "the server found invalid data"
+        else -> held.last().errorCode
+    }
+    val count = if (held.size == 1) "1 change" else "${held.size} changes"
+    return "$count could not sync: $reason. Other changes synced."
 }
 
 internal fun pendingForGroup(pending: List<PendingOperation>, groupId: String): List<PendingOperation> =

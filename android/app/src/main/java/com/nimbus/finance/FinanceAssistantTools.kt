@@ -5,6 +5,8 @@ import com.nimbus.finance.data.FinanceState
 import com.nimbus.finance.data.FinancialAccount
 import com.nimbus.finance.data.FinancialAccountType
 import com.nimbus.finance.data.StoredPendingConfirmation
+import com.nimbus.finance.data.TransactionType
+import com.nimbus.finance.data.incomeCategories
 import com.nimbus.finance.data.accountName
 import com.nimbus.finance.domain.FinanceFact
 import com.nimbus.finance.domain.FinanceFactType
@@ -72,7 +74,9 @@ data class AssistantToolResult(
     val resultJson: String,
     val displayText: String = "",
     val pending: StoredPendingConfirmation? = null,
-    val authoritative: Boolean = true
+    val authoritative: Boolean = true,
+    /** A prepared entry; the user saves it from a card, never the model. */
+    val draft: AssistantEntryDraft? = null
 )
 
 private class ToolContractException(
@@ -82,7 +86,10 @@ private class ToolContractException(
     val retryable: Boolean = true
 ) : IllegalArgumentException(mistake)
 
-/** Read-only, bounded Finance tool registry. All calculations remain inside Finance. */
+/**
+ * Bounded Finance tool registry. Read tools calculate all values inside Finance. The one write-related
+ * tool, propose_entry, only prepares a checked draft; the user saves it from a card in the chat.
+ */
 class FinanceAssistantTools(
     private val currentState: () -> FinanceState,
     private val today: () -> LocalDate = { LocalDate.now() }
@@ -103,6 +110,7 @@ class FinanceAssistantTools(
                 "query_schedules" -> querySchedules(arguments)
                 "query_investments" -> queryInvestments(arguments)
                 "query_groups" -> queryGroups(arguments)
+                "propose_entry" -> proposeEntry(arguments)
                 else -> throw ToolContractException(
                     "UNKNOWN_TOOL",
                     "You called '$name', but that tool does not exist.",
@@ -349,6 +357,57 @@ class FinanceAssistantTools(
         return AssistantToolResult(ok("query_groups").put("data", JSONObject().put("currency", state.currencyCode).put("count", matches.size).put("returnedCount", items.size).put("groups", JSONArray(items))).toString())
     }
 
+    /** Prepares one expense or income. Finance checks every field; the user confirms on a card. */
+    private fun proposeEntry(args: JSONObject): AssistantToolResult {
+        args.requireOnly("type", "amount", "category", "account", "date", "note", "paymentMethod")
+        val state = currentState()
+        val typeWord = args.optionalReference("type") ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "type is required.", "Send type=EXPENSE for money spent or type=INCOME for money received."
+        )
+        val type = entryTypeFrom(typeWord) ?: throw ToolContractException(
+            "INVALID_ENUM", "type '$typeWord' is not valid.", "Use type=EXPENSE or type=INCOME."
+        )
+        val amount = args.optionalAmount("amount", state.currencyCode) ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "amount is required.", "Ask the user for the amount with a clarification, or send amount as a plain number such as 250."
+        )
+        if (amount <= 0L) throw ToolContractException("INVALID_ARGUMENT", "amount must be more than zero.", "Send the amount the user named as a positive number.")
+        if (amount > MAX_ENTRY_MINOR) throw ToolContractException("OUT_OF_RANGE", "amount is unrealistically large.", "Check the amount with the user.")
+        val allowed = if (type == TransactionType.EXPENSE) state.availableExpenseCategories()
+        else (incomeCategories + state.categories.filter { it.active && it.type == TransactionType.INCOME }.map { it.name }).distinctBy { it.lowercase() }
+        val category = args.optionalReference("category")?.let { name ->
+            resolveReference("category", name, allowed.map { it to it }).second
+        } ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "category is required.", "Pick the closest of: ${allowed.take(20).joinToString()}."
+        )
+        val active = state.financialAccounts.filter { it.active }
+        val account = args.optionalReference("account")?.let { resolveAccount(state, it) }
+            ?: active.firstOrNull() ?: throw ToolContractException("NOT_FOUND", "There is no active account.", "Give a final answer asking the user to add an account.", retryable = false)
+        val date = args.optionalDate("date") ?: today()
+        if (date.isAfter(today())) throw ToolContractException(
+            "FUTURE_DATE", "date $date is in the future.", "Future payments belong in Scheduled payments; use today or an earlier date."
+        )
+        if (date.isBefore(today().minusYears(10))) throw ToolContractException("OUT_OF_RANGE", "date $date is more than 10 years ago.", "Check the date with the user.")
+        val note = args.optionalReference("note")?.take(160).orEmpty()
+        val paymentMethod = args.optionalReference("paymentMethod")?.take(80).orEmpty()
+        val warnings = buildList {
+            state.transactions.firstOrNull {
+                it.type == type && it.amountMinor == amount && it.epochDay == date.toEpochDay() && it.category.equals(category, true)
+            }?.let { add("A ${category.lowercase()} entry of the same amount already exists on $date. Check that this is not a duplicate.") }
+            if (args.optionalReference("account") == null && active.size > 1) add("No account was named, so ${account.name} was chosen. Change it in Review if needed.")
+        }
+        val draft = AssistantEntryDraft(
+            source = AssistantEntrySource.CHAT, type = type, amountMinor = amount, category = category,
+            accountId = account.id, accountName = account.name, date = date, note = note, paymentMethod = paymentMethod, warnings = warnings
+        )
+        val result = JSONObject().put("status", "OK").put("tool", "propose_entry").put("readOnly", false).put("saved", false)
+            .put("proposal", JSONObject()
+                .put("type", type.name).put("amount", toolMoney(amount, state.currencyCode)).put("category", category)
+                .put("account", account.name).put("date", date.toString()).put("note", note))
+            .put("warnings", JSONArray(warnings))
+            .put("next", "Return type=final. Say the entry is ready on a card for the user to check and save. Never say it was saved.")
+        return AssistantToolResult(result.toString(), draft = draft)
+    }
+
     private fun resolveAccount(state: FinanceState, value: String): FinancialAccount {
         val (id, _) = resolveReference("account", value, state.financialAccounts.filter { it.active }.map { it.id to it.name })
         return state.financialAccounts.first { it.id == id }
@@ -372,8 +431,9 @@ class FinanceAssistantTools(
     companion object {
         val TOOL_NAMES = linkedSetOf(
             "query_activity", "current_financial_status", "query_loans", "query_credit_cards",
-            "query_schedules", "query_investments", "query_groups"
+            "query_schedules", "query_investments", "query_groups", "propose_entry"
         )
+        private const val MAX_ENTRY_MINOR = 100_000_000_000L
 
         fun systemPrompt(): String = """
             You are a natural, concise on-device finance assistant. Finance read tools calculate all values and are your only access to user data; never claim no access. Resolve short follow-ups from retained conversation.
@@ -381,7 +441,8 @@ class FinanceAssistantTools(
             Before an OK tool result, a finance request requires type=tool_call with id,name,arguments.
             After status=OK, return type=final with message using exact data; do not repeat the tool.
             After status=ERROR: if retryable, follow error.correction with a corrected tool_call; otherwise return final.
-            Greeting: final. Missing user choice: clarification. No writes or Settings access. Omitted asOf means session_context.today.
+            Greeting: final. Missing user choice: clarification. No Settings access. Omitted asOf means session_context.today.
+            To add or log spending or income, call propose_entry; the user saves its card. Never say it was saved.
             Shapes: {"type":"tool_call","id":"1","name":"tool","arguments":{}} or {"type":"final","message":"answer"} or {"type":"clarification","message":"question"}.
             Tools:
             current_financial_status(asOf?): current cash, balances, cycle, commitments, dues.
@@ -389,6 +450,7 @@ class FinanceAssistantTools(
             query_loans(query?,asOf?): balances/payments/due. query_credit_cards(query?,asOf?,start?,endInclusive?): balances/activity.
             query_schedules(query?,from?,to?): subscriptions/upcoming. query_investments(query?,asOf?): investment/business position.
             query_groups(query?): shared balances/entries.
+            propose_entry(type,amount,category,account?,date?,note?,paymentMethod?): type=EXPENSE|INCOME; date default today; no amount: clarification.
             Money strings are final: copy exactly, never rescale. A missing amount field is zero. Dates: YYYY-MM-DD. Enums: uppercase. Supply start and endInclusive together.
         """.trimIndent()
 

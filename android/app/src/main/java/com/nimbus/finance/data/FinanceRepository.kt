@@ -42,15 +42,19 @@ class FinanceRepository private constructor(context: Context) {
     private val _syncState = MutableStateFlow(initialSync.getOrElse { LocalSyncState() })
     val syncState: StateFlow<LocalSyncState> = _syncState.asStateFlow()
 
+    /**
+     * Applies one local change. Returns false, and changes nothing, while local data is locked for recovery;
+     * the app then shows the recovery screen instead of crashing in a save.
+     */
     @Synchronized
-    fun update(operations: List<PendingOperation> = emptyList(), transform: (FinanceState) -> FinanceState) {
-        ensureWritable()
+    fun update(operations: List<PendingOperation> = emptyList(), transform: (FinanceState) -> FinanceState): Boolean {
+        if (_localDataError.value != null) return false
         val next = normalizeFinanceState(transform(_state.value))
         val nextSync = queueOperations(_syncState.value, operations)
         persist(next, nextSync)
         _state.value = next
         _syncState.value = nextSync
-        _localDataError.value = null
+        return true
     }
 
     /**
@@ -199,27 +203,20 @@ class FinanceRepository private constructor(context: Context) {
     }
 
     @Synchronized
-    fun completePush(results: List<SyncOperationResult>) {
+    fun completePush(results: List<SyncOperationResult>): PushOutcome {
         ensureWritable()
-        val completed = results.filter { it.status in setOf("ACCEPTED", "DUPLICATE") }.map { it.operationId }.toSet()
-        val pendingById = _syncState.value.pending.associateBy { it.operationId }
-        val versions = _syncState.value.entityVersions.toMutableMap()
-        results.filter { it.status in setOf("ACCEPTED", "DUPLICATE") }.forEach { result ->
-            val operation = pendingById[result.operationId] ?: return@forEach
-            result.serverVersion?.let { versions[operation.entityKey()] = it }
-        }
-        val next = _syncState.value.copy(
-            pending = _syncState.value.pending.filterNot { it.operationId in completed },
-            entityVersions = versions
-        )
-        saveSync(next)
+        val outcome = resolvePush(_syncState.value, results)
+        saveSync(outcome.sync)
+        return outcome
     }
 
     @Synchronized
     fun applyRemote(changes: List<SyncChange>, cursor: Long) {
         ensureWritable()
         var nextState = _state.value
-        changes.sortedBy { it.serverSeq }.forEach { change -> nextState = merge(nextState, change) }
+        // A change still queued on this device wins until it is pushed; the push then rebases it on the server version.
+        val queued = _syncState.value.pending.map { it.entityKey() }.toSet()
+        changes.sortedBy { it.serverSeq }.filterNot { it.entityKey() in queued }.forEach { change -> nextState = merge(nextState, change) }
         nextState = normalizeFinanceState(nextState)
         val versions = _syncState.value.entityVersions.toMutableMap()
         changes.forEach { versions[it.entityKey()] = it.serverVersion }
@@ -355,7 +352,10 @@ class FinanceRepository private constructor(context: Context) {
             operation.copy(baseVersion = prior?.baseVersion ?: current.entityVersions[operation.entityKey()])
         }
         val replacedKeys = prepared.map { it.entityKey() }.toSet()
-        return current.copy(pending = current.pending.filterNot { it.entityKey() in replacedKeys } + prepared)
+        return current.copy(
+            pending = current.pending.filterNot { it.entityKey() in replacedKeys } + prepared,
+            held = current.held.filterNot { it.operation.entityKey() in replacedKeys }
+        )
     }
 
     private fun ensureWritable() {
@@ -536,7 +536,7 @@ class FinanceRepository private constructor(context: Context) {
     }
 }
 
-private fun PendingOperation.entityKey(): String = "$scopeType:$scopeId:$entityType:$entityId"
+internal fun PendingOperation.entityKey(): String = "$scopeType:$scopeId:$entityType:$entityId"
 private fun SyncChange.entityKey(): String = "$scopeType:$scopeId:$entityType:$entityId"
 
 @kotlinx.serialization.Serializable data class ProfilePayload(val ownerName: String, val currencyCode: String, val monthStartDay: Int = 1)

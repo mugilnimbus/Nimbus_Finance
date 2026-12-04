@@ -22,8 +22,13 @@ data class LocalSyncState(
     val pending: List<PendingOperation> = emptyList(),
     val initialUploadQueued: Boolean = false,
     /** Last server version observed for scope/type/entity. */
-    val entityVersions: Map<String, Long> = emptyMap()
+    val entityVersions: Map<String, Long> = emptyMap(),
+    /** Changes the server refused for good. They stay on this device and no longer block other changes. */
+    val held: List<HeldOperation> = emptyList()
 )
+
+@Serializable
+data class HeldOperation(val operation: PendingOperation, val errorCode: String)
 
 @Serializable
 data class SyncOperation(
