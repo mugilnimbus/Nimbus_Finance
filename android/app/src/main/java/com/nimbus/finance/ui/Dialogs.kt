@@ -15,7 +15,7 @@ import java.time.LocalDate
 @Composable
 fun BudgetDialog(category: String?, currentMinor: Long?, onDismiss: () -> Unit, onSave: (String, Long) -> Unit) {
     var categoryName by remember(category) { mutableStateOf(category.orEmpty()) }
-    var amount by remember { mutableStateOf(currentMinor?.let { (it / 100.0).toString() } ?: "") }
+    var amount by remember { mutableStateOf(currentMinor?.let { minorInput(it) } ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (category == null) "Add monthly budget" else "Edit monthly budget") },
@@ -55,29 +55,37 @@ fun CreateGroupDialog(owner: String, onDismiss: () -> Unit, onSave: (String, Lis
 }
 
 @Composable
-fun SettlementDialog(debt: Debt, currency: String, onDismiss: () -> Unit, onSave: (Long) -> Unit) {
-    var amount by remember { mutableStateOf((debt.amountMinor / 100.0).toString()) }
+fun SettlementDialog(debt: Debt, currency: String, ownerName: String, accounts: List<FinancialAccount>, onDismiss: () -> Unit, onSave: (Long, String?) -> Unit) {
+    var amount by remember { mutableStateOf(minorInput(debt.amountMinor)) }
+    var account by remember { mutableStateOf(accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
+    val ownerInvolved = ownerName == debt.from || ownerName == debt.to
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Record settlement") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${debt.from} pays ${debt.to}")
+                Text(if (debt.from == ownerName) "You pay ${debt.to}" else "${debt.from} pays ${if (debt.to == ownerName) "you" else debt.to}")
                 OutlinedTextField(amount, { amount = it }, label = { Text("Amount ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                if (ownerInvolved) {
+                    Text(if (ownerName == debt.from) "Paid from" else "Received in", style = MaterialTheme.typography.labelLarge)
+                    AccountPills(accounts, account, { account = it })
+                }
             }
         },
-        confirmButton = { TextButton(enabled = parseMinor(amount)?.let { it > 0 && it <= debt.amountMinor } == true, onClick = { onSave(parseMinor(amount)!!); onDismiss() }) { Text("Record") } },
+        confirmButton = { TextButton(enabled = parseMinor(amount)?.let { it > 0 && it <= debt.amountMinor } == true, onClick = { onSave(parseMinor(amount)!!, account.takeIf { ownerInvolved }); onDismiss() }) { Text("Record") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
 @Composable
-fun SettlementEditorDialog(group: FriendGroup, existing: Settlement, currency: String, onDismiss: () -> Unit, onSave: (String, String, Long, LocalDate) -> Unit) {
+fun SettlementEditorDialog(group: FriendGroup, existing: Settlement, currency: String, ownerName: String, accounts: List<FinancialAccount>, onDismiss: () -> Unit, onSave: (String, String, Long, LocalDate, String?) -> Unit) {
     val draft = rememberEntryDraft("settlement", existing.id, group.id)
     var from by draft.remember("from") { mutableStateOf(existing.from) }
     var to by draft.remember("to") { mutableStateOf(existing.to) }
-    var amount by draft.remember("amount") { mutableStateOf((existing.amountMinor / 100.0).toString()) }
+    var amount by draft.remember("amount") { mutableStateOf(minorInput(existing.amountMinor)) }
     var date by draft.remember("date") { mutableStateOf(LocalDate.ofEpochDay(existing.epochDay)) }
+    var account by draft.remember("account") { mutableStateOf(existing.account?.takeIf { id -> accounts.any { it.id == id } } ?: DEFAULT_BANK_ACCOUNT_ID) }
+    val ownerInvolved = ownerName == from || ownerName == to
     val valid = from != to && parseMinor(amount)?.let { it > 0 } == true
     AlertDialog(
         onDismissRequest = {},
@@ -90,9 +98,13 @@ fun SettlementEditorDialog(group: FriendGroup, existing: Settlement, currency: S
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(group.members) { Pill(it, to == it, { to = it }) } }
                 OutlinedTextField(amount, { amount = it }, label = { Text("Amount ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
                 DateSelector("Settlement date", date, { date = it })
+                if (ownerInvolved) {
+                    Text(if (ownerName == from) "Paid from" else "Received in", style = MaterialTheme.typography.labelLarge)
+                    AccountPills(accounts, account, { account = it })
+                }
             }
         },
-        confirmButton = { TextButton(enabled = valid, onClick = { draft.save { onSave(from, to, parseMinor(amount)!!, date) }; onDismiss() }) { Text("Save") } },
+        confirmButton = { TextButton(enabled = valid, onClick = { draft.save { onSave(from, to, parseMinor(amount)!!, date, account.takeIf { ownerInvolved }) }; onDismiss() }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
 }

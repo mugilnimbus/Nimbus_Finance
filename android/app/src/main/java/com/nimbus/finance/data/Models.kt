@@ -380,7 +380,9 @@ data class Settlement(
     val amountMinor: Long,
     val epochDay: Long,
     val fromUserId: String? = null,
-    val toUserId: String? = null
+    val toUserId: String? = null,
+    /** The recorder's own account that paid or received the money. Null keeps the default Bank account. */
+    val account: String? = null
 )
 
 @Serializable

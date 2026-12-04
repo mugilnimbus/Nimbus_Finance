@@ -35,7 +35,7 @@ class PaymentScheduleTest {
     }
 
     @Test
-    fun borrowedCashRaisesOverallButPersonalShowsDebtAndAccruedInterest() {
+    fun borrowedCashRaisesOverallButLeavesPersonalUntilInterestAccrues() {
         val start = LocalDate.of(2026, 1, 1)
         val loan = Loan(
             id = "loan", counterparty = "Bank", direction = LoanDirection.BORROWED,
@@ -45,8 +45,54 @@ class PaymentScheduleTest {
         val state = FinanceState(loans = listOf(loan))
 
         assertEquals(50_000L, overallBalance(state))
+        assertEquals(0L, personalNetWorth(state, start))
+        assertTrue(personalNetWorth(state, start.plusDays(30)) < 0L)
+    }
+
+    /** Issue #12: spending borrowed cash must not count the debt twice. */
+    @Test
+    fun spendingBorrowedCashCountsTheDebtOnce() {
+        val start = LocalDate.of(2026, 1, 1)
+        val loan = Loan(
+            id = "loan", counterparty = "Friend", direction = LoanDirection.BORROWED,
+            principalMinor = 50_000, account = "Bank", startEpochDay = start.toEpochDay()
+        )
+        val food = Transaction("t", 50_000, TransactionType.EXPENSE, "Food", "Bank", start.toEpochDay())
+        val state = FinanceState(loans = listOf(loan), transactions = listOf(food))
+
+        assertEquals(0L, overallBalance(state))
         assertEquals(-50_000L, personalNetWorth(state, start))
-        assertTrue(personalNetWorth(state, start.plusDays(30)) < -50_000L)
+    }
+
+    /** Issue #15: a settlement posts to the account the owner chose. */
+    @Test
+    fun settlementPostsToTheChosenOwnedAccount() {
+        val day = LocalDate.of(2026, 1, 1).toEpochDay()
+        fun state(account: String?) = FinanceState(groups = listOf(FriendGroup(
+            id = "g", name = "Trip", members = listOf("You", "Asha"),
+            settlements = listOf(com.nimbus.finance.data.Settlement("s", "Asha", "You", 10_000, day, account = account))
+        )))
+        val toCash = accountBalances(state(DEFAULT_CASH_ACCOUNT_ID), LocalDate.ofEpochDay(day))
+        assertEquals(10_000L, toCash[DEFAULT_CASH_ACCOUNT_ID])
+        assertEquals(0L, toCash[DEFAULT_BANK_ACCOUNT_ID])
+        // Old records and accounts that belong to another member fall back to Bank.
+        assertEquals(10_000L, accountBalances(state(null), LocalDate.ofEpochDay(day))[DEFAULT_BANK_ACCOUNT_ID])
+        assertEquals(10_000L, accountBalances(state("someone-elses-account"), LocalDate.ofEpochDay(day))[DEFAULT_BANK_ACCOUNT_ID])
+    }
+
+    /** Issue #13: lending moves cash into a receivable and earns nothing. */
+    @Test
+    fun lendingCashLeavesPersonalUnchanged() {
+        val start = LocalDate.of(2026, 1, 1)
+        val loan = Loan(
+            id = "loan", counterparty = "Friend", direction = LoanDirection.LENT,
+            principalMinor = 50_000, account = "Bank", startEpochDay = start.toEpochDay()
+        )
+        val state = FinanceState(loans = listOf(loan))
+
+        assertEquals(-50_000L, overallBalance(state))
+        assertEquals(50_000L, totalLoanReceivables(state, start))
+        assertEquals(0L, personalNetWorth(state, start))
     }
 
     @Test

@@ -40,7 +40,7 @@ fun GroupsScreen(
     onDelete: (String) -> Unit,
     onSaveSharedEntry: (String, String?, String, Long, TransactionType, String, String, String, List<String>, LocalDate, String, List<EntryAttachment>) -> Unit,
     onDeleteSharedEntry: (String, String) -> Unit,
-    onSettle: (String, String, String, Long) -> Unit,
+    onSettle: (String, String, String, Long, String?) -> Unit,
     onSaveExpenseSet: (String?, String, String) -> Unit,
     onDeleteExpenseSet: (String, Boolean) -> Unit,
     onAddToExpenseSet: (String) -> Unit,
@@ -58,7 +58,7 @@ fun GroupsScreen(
             selectedGroup, state, modifier, onBack,
             { existing, draft -> onSaveSharedEntry(selectedGroup.id, existing?.id, draft.title, draft.amountMinor, draft.type, draft.category, draft.account, draft.paidBy, draft.participants, draft.date, draft.note, draft.attachments) },
             { onDeleteSharedEntry(selectedGroup.id, it) },
-            { from, to, amount -> onSettle(selectedGroup.id, from, to, amount) },
+            { from, to, amount, account -> onSettle(selectedGroup.id, from, to, amount, account) },
             { onOpenReport(ReportScopeType.SHARED_GROUP, selectedGroup.id) }, serverUrl, { done -> onInvite(selectedGroup.id, done) }, onScanQr
         )
         selectedSet != null -> ExpenseSetDetail(
@@ -167,7 +167,7 @@ private fun ExpenseSetDetail(set: ExpenseSet, state: FinanceState, modifier: Mod
 private fun SharedGroupDetail(
     group: FriendGroup, state: FinanceState, modifier: Modifier, onBack: () -> Unit,
     onSaveEntry: (SharedExpense?, SharedEntryDraft) -> Unit, onDeleteEntry: (String) -> Unit,
-    onSettle: (String, String, Long) -> Unit, onReport: () -> Unit, serverUrl: String,
+    onSettle: (String, String, Long, String?) -> Unit, onReport: () -> Unit, serverUrl: String,
     onInvite: ((Result<String>) -> Unit) -> Unit, onScanQr: () -> Unit
 ) {
     var addEntry by remember { mutableStateOf(false) }; var editing by remember { mutableStateOf<SharedExpense?>(null) }; var pendingDelete by remember { mutableStateOf<SharedExpense?>(null) }
@@ -177,7 +177,15 @@ private fun SharedGroupDetail(
         item { DetailHeader(group.name, group.members.joinToString(), onBack) { IconButton(onClick = onReport) { Icon(Icons.Default.BarChart, "Group report") }; IconButton(onClick = onScanQr) { Icon(Icons.Default.QrCodeScanner, "Scan invitation") } } }
         item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Button(onClick = { addEntry = true }, Modifier.weight(1f).height(52.dp)) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("Add entry") }; FilledTonalButton(enabled = !inviteBusy, onClick = { inviteBusy = true; onInvite { result -> inviteBusy = false; result.onSuccess { inviteCode = it }.onFailure { inviteError = it.message } } }, modifier = Modifier.height(52.dp)) { Icon(Icons.Default.PersonAdd, null); Spacer(Modifier.width(6.dp)); Text("Invite") } } }
         if (group.memberAccounts.isNotEmpty()) { item { SectionTitle("Signed-in members") }; item { AppCard(Modifier.fillMaxWidth()) { group.memberAccounts.distinctBy { it.userId }.forEach { Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) { Text(it.displayName, fontWeight = FontWeight.SemiBold); Text("@${it.username}", color = MaterialTheme.colorScheme.onSurfaceVariant) } } } } }
-        item { SectionTitle("Who owes whom", icon = Icons.Default.Payments, description = "Balances created by shared entries") }; item { AppCard(Modifier.fillMaxWidth()) { if (debts.isEmpty()) Text("Everyone is settled up", color = IncomeGreen, fontWeight = FontWeight.SemiBold) else debts.forEach { debt -> Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("${debt.from} owes ${debt.to}", fontWeight = FontWeight.SemiBold); Text(money(-debt.amountMinor, state.currencyCode, signed = true), color = ExpenseRed) }; OutlinedButton(onClick = { settleDebt = debt }) { Text("Settle") } } } } }
+        item { SectionTitle("Who owes whom", icon = Icons.Default.Payments, description = "Balances created by shared entries") }; item { AppCard(Modifier.fillMaxWidth()) { if (debts.isEmpty()) Text("Everyone is settled up", color = IncomeGreen, fontWeight = FontWeight.SemiBold) else debts.forEach { debt -> Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) {
+                    Text(when (state.ownerName) { debt.from -> "You owe ${debt.to}"; debt.to -> "${debt.from} owes you"; else -> "${debt.from} owes ${debt.to}" }, fontWeight = FontWeight.SemiBold)
+                    // From your side: money coming to you is +, money you pay is -, others' debts are neutral.
+                    when (state.ownerName) {
+                        debt.to -> Text(money(debt.amountMinor, state.currencyCode, signed = true), color = IncomeGreen)
+                        debt.from -> Text(money(-debt.amountMinor, state.currencyCode, signed = true), color = ExpenseRed)
+                        else -> Text(money(debt.amountMinor, state.currencyCode), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }; OutlinedButton(onClick = { settleDebt = debt }) { Text("Settle") } } } } }
         item { SectionTitle("Shared expenses and income", icon = Icons.AutoMirrored.Filled.ReceiptLong, description = "Tap an entry to review or edit it") }
         if (group.expenses.isEmpty()) item { AppCard(Modifier.fillMaxWidth()) { EmptyState("No shared entries", "Add the first expense or income.") } }
         else item { AppCard(Modifier.fillMaxWidth()) { group.expenses.sortedByDescending { it.epochDay }.forEach { entry -> Row(Modifier.fillMaxWidth().clickable { editing = entry }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(if (entry.type == TransactionType.EXPENSE) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, null, tint = if (entry.type == TransactionType.EXPENSE) ExpenseRed else IncomeGreen); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text(entry.title, fontWeight = FontWeight.SemiBold); Text("${entry.category} • ${entry.paidBy} ${if (entry.type == TransactionType.EXPENSE) "paid" else "received"} • ${LocalDate.ofEpochDay(entry.epochDay).format(DateTimeFormatter.ofPattern("d MMM"))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (entry.attachments.isNotEmpty()) Text("${entry.attachments.size} attachment(s)", style = MaterialTheme.typography.bodySmall) }; Text(money(if (entry.type == TransactionType.EXPENSE) -entry.amountMinor else entry.amountMinor, state.currencyCode, signed = true), fontWeight = FontWeight.Bold, color = if (entry.type == TransactionType.EXPENSE) ExpenseRed else IncomeGreen); IconButton(onClick = { pendingDelete = entry }) { Icon(Icons.Default.DeleteOutline, "Delete shared entry") } } } } }
@@ -191,7 +199,7 @@ private fun SharedGroupDetail(
         existing = editing,
         onDismiss = { addEntry = false; editing = null }
     ) { draft -> onSaveEntry(editing, draft); addEntry = false; editing = null }
-    settleDebt?.let { debt -> SettlementDialog(debt, state.currencyCode, { settleDebt = null }) { onSettle(debt.from, debt.to, it) } }
+    settleDebt?.let { debt -> SettlementDialog(debt, state.currencyCode, state.ownerName, state.financialAccounts, { settleDebt = null }) { amount, account -> onSettle(debt.from, debt.to, amount, account) } }
     pendingDelete?.let { entry -> AlertDialog(onDismissRequest = { pendingDelete = null }, title = { Text("Delete ${entry.title}?") }, text = { Text("This removes the shared entry for every group member after sync.") }, confirmButton = { TextButton(onClick = { onDeleteEntry(entry.id); pendingDelete = null }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }) }
     inviteCode?.let { GroupInviteQrDialog(group.name, serverUrl, it) { inviteCode = null } }
     inviteError?.let { error -> AlertDialog(onDismissRequest = { inviteError = null }, title = { Text("Invitation unavailable") }, text = { Text(error) }, confirmButton = { TextButton(onClick = { inviteError = null }) { Text("OK") } }) }

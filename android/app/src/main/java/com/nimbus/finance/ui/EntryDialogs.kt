@@ -58,7 +58,7 @@ data class SharedEntryDraft(
 )
 
 @Composable
-private fun AccountPills(accounts: List<FinancialAccount>, selected: String, onSelect: (String) -> Unit) {
+internal fun AccountPills(accounts: List<FinancialAccount>, selected: String, onSelect: (String) -> Unit) {
     val visible = accounts.filter { it.active || it.id == selected }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(visible, key = { it.id }) { item -> Pill(item.name, selected == item.id, { onSelect(item.id) }) }
@@ -159,7 +159,7 @@ fun TransactionEditorSheet(
 ) {
     val draft = rememberEntryDraft("transaction", existing?.id, if (existing == null) initialExpenseSetId?.ifBlank { null } else null)
     var type by draft.remember("type") { mutableStateOf(existing?.type ?: TransactionType.EXPENSE) }
-    var amount by draft.remember("amount") { mutableStateOf(existing?.let { (it.amountMinor / 100.0).toString() }.orEmpty()) }
+    var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     var category by draft.remember("category") { mutableStateOf(existing?.category ?: expenseCategories.first()) }
     var account by draft.remember("account") { mutableStateOf(existing?.account ?: accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }
@@ -296,7 +296,7 @@ fun SharedEntryEditorSheet(group: FriendGroup, accounts: List<FinancialAccount>,
     val draft = rememberEntryDraft("shared-entry", existing?.id, group.id)
     var type by draft.remember("type") { mutableStateOf(existing?.type ?: initialType) }
     var title by draft.remember("title") { mutableStateOf(existing?.title.orEmpty()) }
-    var amount by draft.remember("amount") { mutableStateOf(existing?.let { (it.amountMinor / 100.0).toString() }.orEmpty()) }
+    var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     var category by draft.remember("category") { mutableStateOf(existing?.category ?: if (type == TransactionType.EXPENSE) expenseCategories.first() else incomeCategories.first()) }
     var account by draft.remember("account") { mutableStateOf(existing?.account ?: accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
     var payer by draft.remember("payer") { mutableStateOf(existing?.paidBy ?: group.members.first()) }
@@ -446,15 +446,15 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
     val draft = rememberEntryDraft("loan", existing?.id)
     var counterparty by draft.remember("counterparty") { mutableStateOf(existing?.counterparty.orEmpty()) }
     var direction by draft.remember("direction") { mutableStateOf(existing?.direction ?: LoanDirection.BORROWED) }
-    var principal by draft.remember("principal") { mutableStateOf(existing?.let { (it.principalMinor / 100.0).toString() }.orEmpty()) }
+    var principal by draft.remember("principal") { mutableStateOf(existing?.let { minorInput(it.principalMinor) }.orEmpty()) }
     var account by draft.remember("account") { mutableStateOf(existing?.account ?: accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
     var purpose by draft.remember("purpose") { mutableStateOf(existing?.purpose ?: LoanPurpose.CASH) }
-    var downPayment by draft.remember("downPayment") { mutableStateOf(existing?.downPaymentMinor?.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty()) }
+    var downPayment by draft.remember("downPayment") { mutableStateOf(existing?.downPaymentMinor?.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty()) }
     var plan by draft.remember("plan") { mutableStateOf(existing?.planType ?: LoanPlanType.ONE_TIME) }
     var interestMode by draft.remember("interestMode") { mutableStateOf(existing?.interestMode ?: LoanInterestMode.KNOWN_RATE) }
-    var apr by draft.remember("apr") { mutableStateOf(existing?.let { (it.annualInterestBps / 100.0).toString() } ?: "0") }
+    var apr by draft.remember("apr") { mutableStateOf(existing?.let { minorInput(it.annualInterestBps) } ?: "0") }
     var months by draft.remember("months") { mutableStateOf(existing?.termMonths?.toString() ?: "1") }
-    var monthlyPayment by draft.remember("monthlyPayment") { mutableStateOf(existing?.monthlyPaymentMinor?.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty()) }
+    var monthlyPayment by draft.remember("monthlyPayment") { mutableStateOf(existing?.monthlyPaymentMinor?.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty()) }
     var date by draft.remember("date") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.startEpochDay) } ?: LocalDate.now()) }
     var firstDueDate by draft.remember("firstDueDate") {
         mutableStateOf(existing?.firstDueEpochDay?.let(LocalDate::ofEpochDay) ?: (existing?.let { LocalDate.ofEpochDay(it.startEpochDay).plusMonths(1) } ?: LocalDate.now().plusMonths(1)))
@@ -465,13 +465,15 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
     var customRepayments by draft.remember("customRepayments") { mutableStateOf(existing?.customRepayments.orEmpty()) }
     var addingCustom by draft.remember("addingCustom") { mutableStateOf(false) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }
+    // A simple loan needs only who, how much, account and dates; the rest sits under More options.
+    var showMore by draft.remember("showMore") { mutableStateOf(existing != null) }
     var cashTreatment by draft.remember("cashTreatment") { mutableStateOf(existing?.cashTreatment ?: LoanCashTreatment.FULL_HISTORY) }
     var cashTreatmentEdited by draft.remember("cashTreatmentEdited") { mutableStateOf(existing != null) }
     var availableCash by draft.remember("availableCash") {
-        mutableStateOf(existing?.initialCashImpactMinor?.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty())
+        mutableStateOf(existing?.initialCashImpactMinor?.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty())
     }
     var reconciledBalance by draft.remember("reconciledBalance") {
-        mutableStateOf(existing?.reconciledBalanceMinor?.let { (it / 100.0).toString() }.orEmpty())
+        mutableStateOf(existing?.reconciledBalanceMinor?.let { minorInput(it) }.orEmpty())
     }
     var monthlyPaymentEdited by draft.remember("monthlyPaymentEdited") { mutableStateOf(existing != null && existing.monthlyPaymentMinor > 0) }
     val principalMinor = parseMinor(principal)
@@ -549,7 +551,7 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
     }
     LaunchedEffect(emi, plan, existing) {
         if (plan == LoanPlanType.EMI && !monthlyPaymentEdited && emi > 0) {
-            monthlyPayment = (emi / 100.0).toString()
+            monthlyPayment = minorInput(emi)
         }
     }
 
@@ -557,7 +559,7 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
         EditorSheetContent(
             draft = draft, editing = existing != null, onDismiss = onDismiss,
             title = if (existing == null) "Loan or financed purchase" else "Edit loan or finance",
-            actionLabel = if (existing == null) "Save finance" else "Save changes",
+            actionLabel = if (existing == null) "Add loan" else "Save changes",
             actionEnabled = valid,
             onAction = {
                 onSave(LoanDraft(counterparty, direction, principalMinor!!, account, date, plan, annualBps!!, term!!, due, fixedPayment, note, firstDueDate, reminderDays, customRepayments, paidInstallments.toInt(), cashTreatment, availableCashMinor, reconciledBalanceMinor, purpose, downPaymentMinor, interestMode))
@@ -597,7 +599,10 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
                 date = selected
                 if (existing == null || firstDueDate.isBefore(selected)) firstDueDate = selected.plusMonths(1)
             })
-            run {
+            TextButton(onClick = { showMore = !showMore }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showMore) "Fewer options" else "More options: ${cashTreatment.label.lowercase()}, ${if (annualBps == null || annualBps == 0) "no interest" else "interest"}")
+            }
+            if (showMore) run {
                 Text("How this loan affects today's money", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "The remaining debt and the cash you still have are separate. Choose what should change your current account balance.",
@@ -653,44 +658,46 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
                     prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
             }
-            Text("Interest details", style = MaterialTheme.typography.labelLarge)
-            LoanInterestMode.entries.filter { it != LoanInterestMode.DERIVED_FROM_PAYMENT || plan in setOf(LoanPlanType.MONTHLY, LoanPlanType.EMI) }.forEach { option ->
-                Surface(
-                    onClick = { interestMode = option },
-                    shape = MaterialTheme.shapes.large,
-                    color = if (interestMode == option) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = interestMode == option, onClick = null)
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(option.label, fontWeight = FontWeight.SemiBold)
-                            Text(when (option) {
-                                LoanInterestMode.KNOWN_RATE -> "Enter the rate shown by the lender."
-                                LoanInterestMode.DERIVED_FROM_PAYMENT -> "Nimbus estimates the rate from principal, payment, and term."
-                                LoanInterestMode.VARIABLE_RATE -> "Use the lender's current rate; future balances remain estimates."
-                            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showMore || plan == LoanPlanType.EMI || plan == LoanPlanType.MONTHLY) {
+                Text("Interest details", style = MaterialTheme.typography.labelLarge)
+                LoanInterestMode.entries.filter { it != LoanInterestMode.DERIVED_FROM_PAYMENT || plan in setOf(LoanPlanType.MONTHLY, LoanPlanType.EMI) }.forEach { option ->
+                    Surface(
+                        onClick = { interestMode = option },
+                        shape = MaterialTheme.shapes.large,
+                        color = if (interestMode == option) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = interestMode == option, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(option.label, fontWeight = FontWeight.SemiBold)
+                                Text(when (option) {
+                                    LoanInterestMode.KNOWN_RATE -> "Enter the rate shown by the lender."
+                                    LoanInterestMode.DERIVED_FROM_PAYMENT -> "Nimbus estimates the rate from principal, payment, and term."
+                                    LoanInterestMode.VARIABLE_RATE -> "Use the lender's current rate; future balances remain estimates."
+                                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
-            }
-            if (interestMode != LoanInterestMode.DERIVED_FROM_PAYMENT) {
-                OutlinedTextField(
-                    apr, { apr = it },
-                    label = { Text(if (interestMode == LoanInterestMode.VARIABLE_RATE) "Current annual rate (%)" else "Annual interest (APR %)") },
-                    supportingText = { if (interestMode == LoanInterestMode.VARIABLE_RATE) Text("Update this when the lender changes the rate. Past recorded payments are not rewritten.") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                val totalRepayment = fixedPayment * (term ?: 0)
-                AppCard(Modifier.fillMaxWidth()) {
-                    Text("Calculated rate", fontWeight = FontWeight.Bold)
-                    if (derivedAnnualBps == null) {
-                        Text("Enter a payment and term whose total is at least the principal amount.", color = MaterialTheme.colorScheme.error)
-                    } else {
-                        Text("Estimated nominal annual rate: ${"%.2f".format(derivedAnnualBps / 100.0)}%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                        Text("${term ?: 0} × ${money(fixedPayment, currencyCode)} = ${money(totalRepayment, currencyCode)} total; estimated finance cost ${money((totalRepayment - (principalMinor ?: 0)).coerceAtLeast(0), currencyCode)}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (interestMode != LoanInterestMode.DERIVED_FROM_PAYMENT) {
+                    OutlinedTextField(
+                        apr, { apr = it },
+                        label = { Text(if (interestMode == LoanInterestMode.VARIABLE_RATE) "Current annual rate (%)" else "Annual interest (APR %)") },
+                        supportingText = { if (interestMode == LoanInterestMode.VARIABLE_RATE) Text("Update this when the lender changes the rate. Past recorded payments are not rewritten.") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    val totalRepayment = fixedPayment * (term ?: 0)
+                    AppCard(Modifier.fillMaxWidth()) {
+                        Text("Calculated rate", fontWeight = FontWeight.Bold)
+                        if (derivedAnnualBps == null) {
+                            Text("Enter a payment and term whose total is at least the principal amount.", color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text("Estimated nominal annual rate: ${"%.2f".format(derivedAnnualBps / 100.0)}%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Text("${term ?: 0} × ${money(fixedPayment, currencyCode)} = ${money(totalRepayment, currencyCode)} total; estimated finance cost ${money((totalRepayment - (principalMinor ?: 0)).coerceAtLeast(0), currencyCode)}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -778,9 +785,9 @@ fun LoanPaymentEditorSheet(
         LoanPlanType.CUSTOM -> suggestedAmountMinor ?: 0L
     }
     val suggestedPrincipal = (suggestedTotal - monthlyInterest).coerceIn(0, outstandingMinor)
-    var total by draft.remember("total") { mutableStateOf(existing?.let { (it.amountMinor / 100.0).toString() } ?: suggestedTotal.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty()) }
-    var principal by draft.remember("principal") { mutableStateOf(existing?.let { (it.principalMinor / 100.0).toString() } ?: suggestedPrincipal.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty()) }
-    var interest by draft.remember("interest") { mutableStateOf(existing?.let { (it.interestMinor / 100.0).toString() } ?: monthlyInterest.takeIf { it > 0 }?.let { (it / 100.0).toString() } ?: "0") }
+    var total by draft.remember("total") { mutableStateOf(existing?.let { minorInput(it.amountMinor) } ?: suggestedTotal.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty()) }
+    var principal by draft.remember("principal") { mutableStateOf(existing?.let { minorInput(it.principalMinor) } ?: suggestedPrincipal.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty()) }
+    var interest by draft.remember("interest") { mutableStateOf(existing?.let { minorInput(it.interestMinor) } ?: monthlyInterest.takeIf { it > 0 }?.let { minorInput(it) } ?: "0") }
     var account by draft.remember("account") { mutableStateOf(existing?.account ?: loan.account) }
     var date by draft.remember("date") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.epochDay) } ?: LocalDate.now()) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }
@@ -813,7 +820,7 @@ fun LoanPaymentEditorSheet(
 @Composable
 fun TransferDialog(accounts: List<FinancialAccount>, existing: AccountTransfer? = null, onDismiss: () -> Unit, onSave: (Long, String, String, LocalDate, String) -> Unit) {
     val draft = rememberEntryDraft("transfer", existing?.id)
-    var amount by draft.remember("amount") { mutableStateOf(existing?.let { (it.amountMinor / 100.0).toString() }.orEmpty()) }
+    var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     val active = accounts.filter { it.active }
     var from by draft.remember("from") { mutableStateOf(existing?.fromAccount ?: active.firstOrNull()?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
     var to by draft.remember("to") { mutableStateOf(existing?.toAccount ?: active.drop(1).firstOrNull()?.id ?: DEFAULT_CASH_ACCOUNT_ID) }
@@ -860,7 +867,7 @@ fun ScheduledPaymentEditorSheet(
 ) {
     val draft = rememberEntryDraft("schedule", existing?.id)
     var title by draft.remember("title") { mutableStateOf(existing?.title.orEmpty()) }
-    var amount by draft.remember("amount") { mutableStateOf(existing?.let { (it.amountMinor / 100.0).toString() }.orEmpty()) }
+    var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     var category by draft.remember("category") { mutableStateOf(existing?.category ?: expenseCategories.first()) }
     var account by draft.remember("account") { mutableStateOf(existing?.account ?: accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
     var startDate by draft.remember("startDate") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.startEpochDay) } ?: LocalDate.now().plusMonths(1)) }

@@ -113,5 +113,5 @@ data class AuthUser(val userId: UUID, val username: String, val displayName: Str
 @Serializable internal data class AttachmentPayload(val id: String, val fileName: String, val mimeType: String, val sizeBytes: Long, val base64Data: String)
 @Serializable internal data class SettlementPayload(
     val id: String, val from: String, val to: String, val amountMinor: Long, val epochDay: Long,
-    val fromUserId: String? = null, val toUserId: String? = null
+    val fromUserId: String? = null, val toUserId: String? = null, val account: String? = null
 )

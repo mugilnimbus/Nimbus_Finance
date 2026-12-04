@@ -16,6 +16,10 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,15 +44,21 @@ internal val FloatingNavigationContentPadding = PaddingValues(
     start = 18.dp,
     top = 18.dp,
     end = 18.dp,
-    bottom = 124.dp
+    // Clears the navigation bar and the two floating buttons, so the last item can scroll into view.
+    bottom = 260.dp
 )
 
 fun money(minor: Long, currencyCode: String, signed: Boolean = false): String {
+    val currency = runCatching { Currency.getInstance(currencyCode) }.getOrDefault(Currency.getInstance("EUR"))
+    // The ledger stores hundredths. Show the currency's own decimals (none for yen)
+    // unless the amount really has hundredths, so nothing is hidden.
+    val decimals = if (minor % 100 == 0L) currency.defaultFractionDigits.coerceIn(0, 2) else 2
     val formatter = NumberFormat.getCurrencyInstance().apply {
-        currency = runCatching { Currency.getInstance(currencyCode) }.getOrDefault(Currency.getInstance("EUR"))
+        this.currency = currency
+        minimumFractionDigits = decimals
+        maximumFractionDigits = decimals
     }
-    val value = minor / 100.0
-    val formatted = formatter.format(kotlin.math.abs(value))
+    val formatted = formatter.format(java.math.BigDecimal.valueOf(minor, 2).abs())
     return when {
         signed && minor > 0 -> "+$formatted"
         minor < 0 -> "-$formatted"
@@ -56,8 +66,39 @@ fun money(minor: Long, currencyCode: String, signed: Boolean = false): String {
     }
 }
 
-fun parseMinor(raw: String): Long? = raw.trim().replace(',', '.').toBigDecimalOrNull()
-    ?.movePointRight(2)?.setScale(0, java.math.RoundingMode.HALF_UP)?.longValueExact()
+/** Parses an entered amount; more than 2 decimals is rejected, never rounded (Issue #9). */
+fun parseMinor(raw: String): Long? = runCatching {
+    raw.trim().replace(',', '.').toBigDecimal()
+        .movePointRight(2).setScale(0, java.math.RoundingMode.UNNECESSARY).longValueExact()
+}.getOrNull()
+
+/** An exact amount for an edit field, such as "10000000.00", never "1.0E7". */
+fun minorInput(hundredths: Long): String = java.math.BigDecimal.valueOf(hundredths, 2).toPlainString()
+
+fun minorInput(hundredths: Int): String = minorInput(hundredths.toLong())
+
+/** One line of text that shrinks, down to half size, instead of wrapping a number onto two lines. */
+@Composable
+fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null
+) {
+    var scale by remember(text) { mutableFloatStateOf(1f) }
+    val base = androidx.compose.material3.LocalTextStyle.current.merge(style)
+    Text(
+        text,
+        modifier = modifier,
+        style = base.copy(fontSize = base.fontSize * scale),
+        color = color,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { layout -> if (layout.hasVisualOverflow && scale > 0.5f) scale *= 0.9f }
+    )
+}
 
 @Composable
 fun PageHeader(title: String, subtitle: String, icon: ImageVector? = null, actions: @Composable RowScope.() -> Unit = {}) {

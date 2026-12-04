@@ -1069,6 +1069,7 @@ private fun validatePayload(entityType: String, entityId: UUID, payload: JsonEle
         "SETTLEMENT" -> apiJson.decodeFromJsonElement<SettlementPayload>(payload).also {
             require(it.id == entityId.toString()) { "Settlement payload ID must match entity ID" }
             require(it.from.trim().length in 1..80 && it.to.trim().length in 1..80 && it.from != it.to && it.amountMinor in 1..MAX_AMOUNT_MINOR) { "Settlement is invalid" }
+            require(it.account == null || it.account.trim().length in 1..80) { "Settlement account is invalid" }
         }
     }
 }

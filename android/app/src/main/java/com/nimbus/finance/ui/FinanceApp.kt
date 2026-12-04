@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -213,12 +215,13 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: NimbusL
                                 Icon(Icons.Default.AutoAwesome, "Open finance assistant")
                             }
                             if (tab == AppTab.HOME || tab == AppTab.TRANSACTIONS) {
-                                ExtendedFloatingActionButton(
+                                // A round button keeps the content under it readable; the
+                                // description is what screen readers announce.
+                                FloatingActionButton(
                                     onClick = { addMenu = true },
-                                    icon = { Icon(Icons.Default.Add, null) },
-                                    text = { Text("Add entry") },
-                                    shape = RoundedCornerShape(20.dp)
-                                )
+                                    shape = RoundedCornerShape(20.dp),
+                                    modifier = Modifier.semantics { contentDescription = "Add entry" }
+                                ) { Icon(Icons.Default.Add, null) }
                             }
                         }
                     }
@@ -418,8 +421,8 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: NimbusL
             }
         }
         editingSettlement?.let { (group, settlement) ->
-            SettlementEditorDialog(group, settlement, state.currencyCode, onDismiss = { editingSettlement = null }) { from, to, amount, date ->
-                viewModel.saveSettlement(group.id, settlement.id, from, to, amount, date)
+            SettlementEditorDialog(group, settlement, state.currencyCode, state.ownerName, state.financialAccounts, onDismiss = { editingSettlement = null }) { from, to, amount, date, account ->
+                viewModel.saveSettlement(group.id, settlement.id, from, to, amount, date, account)
                 editingSettlement = null
             }
         }

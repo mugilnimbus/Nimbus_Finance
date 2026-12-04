@@ -115,7 +115,7 @@ fun reportLines(state: FinanceState, query: ReportQuery): List<ReportLine> = bui
                 val investment = state.investments.firstOrNull { it.id == entry.investmentId } ?: return@forEach
                 val realised = when (entry.type) {
                     com.nimbus.finance.data.InvestmentEntryType.INVESTMENT_SALE -> entry.amountMinor - entry.basisMinor
-                    com.nimbus.finance.data.InvestmentEntryType.CAPITAL_RETURN -> (entry.amountMinor - entry.basisMinor).coerceAtLeast(0)
+                    com.nimbus.finance.data.InvestmentEntryType.CAPITAL_RETURN -> entry.amountMinor - entry.basisMinor
                     else -> 0L
                 }
                 val income = when (entry.type) {
@@ -247,13 +247,14 @@ fun reportLines(state: FinanceState, query: ReportQuery): List<ReportLine> = bui
                 if (query.scopeType == ReportScopeType.SHARED_GROUP || state.ownerName in setOf(settlement.from, settlement.to)) {
                     val ownerSent = settlement.fromUserId?.let { it == ownerUserId } ?: (settlement.from == state.ownerName)
                     val ownerReceived = settlement.toUserId?.let { it == ownerUserId } ?: (settlement.to == state.ownerName)
+                    val liquid = isLiquidAsset(settlementAccountId(state, settlement))
                     add(
                         ReportLine(
                             id = "settlement:${group.id}:${settlement.id}", date = LocalDate.ofEpochDay(settlement.epochDay), scope = group.name,
                             type = ReportLineType.SETTLEMENT, category = "Settlement", accountOrPayer = "${settlement.from} → ${settlement.to}",
                             amountMinor = settlement.amountMinor,
-                            cashInImpactMinor = if (query.scopeType == ReportScopeType.ALL && ownerReceived) settlement.amountMinor else 0,
-                            cashOutImpactMinor = if (query.scopeType == ReportScopeType.ALL && ownerSent) settlement.amountMinor else 0,
+                            cashInImpactMinor = if (query.scopeType == ReportScopeType.ALL && ownerReceived && liquid) settlement.amountMinor else 0,
+                            cashOutImpactMinor = if (query.scopeType == ReportScopeType.ALL && ownerSent && liquid) settlement.amountMinor else 0,
                             cashFlowCategory = when {
                                 query.scopeType == ReportScopeType.SHARED_GROUP -> "Internal settlement"
                                 ownerReceived -> "Settlement received"

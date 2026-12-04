@@ -159,4 +159,19 @@ class InvestmentEngineTest {
         assertEquals(0L, summary.distributionsMinor)
         assertEquals(10_000L, summary.totalReturnMinor)
     }
+
+    /** Issue #14: a capital return below its cost basis is a realised loss. */
+    @Test fun capitalReturnBelowBasisReportsTheLoss() {
+        val state = FinanceState(
+            investments = listOf(investment), investmentAccounts = listOf(businessBank),
+            investmentEntries = listOf(
+                entry("c", InvestmentEntryType.CONTRIBUTION, 100_000),
+                entry("r", InvestmentEntryType.CAPITAL_RETURN, 60_000, basis = 100_000)
+            )
+        )
+        assertEquals(-40_000L, investmentSummary(state, investment, today).realizedGainMinor)
+        assertEquals(-40_000L, personalNetWorth(state, today))
+        val line = reportLines(state, ReportQuery(today, today)).single { it.type == ReportLineType.INVESTMENT && it.amountMinor == 60_000L }
+        assertEquals(40_000L, line.expenseImpactMinor)
+    }
 }

@@ -21,7 +21,7 @@ Deleting an investment is deliberately destructive: the confirmation removes the
 
 **Overall balance** is liquid money currently available to use: money actually received minus money actually paid. A shared expense paid by you reduces it by the full payment. Receivables and liabilities are not added to this cash total a second time.
 
-**Personal** is the app's economic-position measure: dated opening assets minus opening liabilities, plus lifetime earned income and investment gains, minus your own economic spending share, plus money you lent, and minus borrowed principal and accrued interest. Borrowing 500.00 therefore displays +500.00 Overall but -500.00 Personal before interest; the loan cash is available, but it is not earned value. **Owed to you** contains positive shared-group and lending receivables only and never hides them by subtracting a separate debt.
+**Personal** is your net worth: everything you own minus everything you owe. It adds every asset account, shared-group balances, money you lent and the current value of investments, then subtracts liability accounts such as cards and borrowed principal plus accrued interest. Borrowing or lending moves value between cash and a loan, so it does not change Personal. Borrowing 500.00 displays +500.00 Overall and 0.00 Personal; spending that 500.00 then displays -500.00 Personal. **Owed to you** contains positive shared-group and lending receivables only and never hides them by subtracting a separate debt.
 
 Example: starting at 85.00, paying a 15.00 group expense split equally with one friend produces:
 
@@ -33,7 +33,7 @@ Example: starting at 85.00, paying a 15.00 group expense split equally with one 
 
 **This cycle** is the practical cash plan. **Paid so far** includes external cash already posted from asset accounts and excludes transfers between the user's own asset accounts. **Still due** includes every unmatched outgoing loan instalment and active scheduled-payment occurrence due no later than cycle end, including arrears, plus the user's unsettled shared-group payable. **Expected total outgo** is Paid so far + Still due, and **Available after commitments** is Overall − Still due. A full EMI enters Paid/Still due; only its interest enters Spent. Marking a schedule paid moves the same occurrence from due to paid, and Undo/deleting its linked transaction reopens it. Credit-card or other account balances remain visible in Cards and liabilities; add an explicit schedule when a card payment should enter this cycle's requirement.
 
-Overall and This cycle keep only their summary metrics visible. Tap Overall, Personal, Owed to you, Income, Spent, Account out, Expected total outgo, Paid so far, Still due, Available after commitments, or current-cycle Spent to see what the value means, its exact calculation rule and useful component values. This cycle mirrors Overall's hierarchy: Expected total outgo is the primary headline, followed by an aligned 2×2 grid for Paid, Still due, After commitments, and Spent this cycle. Only those compact metric boxes use the purple gradient; the enclosing cycle panel stays outlined. Outgoing values and liabilities are shown with a minus sign.
+Home shows three figures at the top: **Overall**, **Personal** and **Owed to you**. **This cycle** shows **Spent** and **Still due**; **Show breakdown** adds Expected outgo, Paid so far, After commitments, Account out and all-time Income. Tap any figure to see what it means, its exact calculation rule and its parts.
 
 **Upcoming payments** appears immediately below the balance when enabled. It combines overdue/next loan repayments with active subscriptions and scheduled payments. If tomorrow's outgoing total is larger than Overall, Home displays a warning. Open Settings from Home's top-right button, then open **Appearance & Home** to independently hide upcoming payments, investments, account balances, cards/liabilities, loans, subscriptions, budgets, or the spending chart without deleting data.
 
@@ -88,7 +88,7 @@ The optional **Current lender balance** reconciles the calculated remaining bala
 
 For a financed car, property, education, or product purchase, choose the purpose and enter any initial/down payment. The financed principal becomes a liability but is never deposited into Overall. A new purchase reduces only the selected account by the recorded down payment; an older purchase can track its remaining debt without replaying old cash. Nimbus does not guess the current resale value of the purchased asset.
 
-The Home Overall balance remains available cash. **Personal** does not treat borrowed principal as earnings: it adds lending receivables and subtracts borrowing principal plus accrued interest.
+The Home Overall balance remains available cash. **Personal** is net worth: a cash loan adds the same amount to cash and to the debt, so only interest, spending and repayments that include interest change it.
 
 ## Subscriptions and scheduled payments
 

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -124,6 +125,7 @@ fun HomeScreen(
     var deletingSchedule by remember { mutableStateOf<ScheduledPayment?>(null) }
     var metricDetail by remember { mutableStateOf<FinancialMetricDetail?>(null) }
     var showSpendingDetails by remember { mutableStateOf(false) }
+    var showCycleBreakdown by rememberSaveable { mutableStateOf(false) }
 
     fun detail(
         title: String,
@@ -142,7 +144,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            PageHeader("Hello, ${state.ownerName}", now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), Icons.Default.Dashboard) {
+            PageHeader(state.ownerName.takeIf { it.isNotBlank() && it != "You" }?.let { "Hello, $it" } ?: "Hello", now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), Icons.Default.Dashboard) {
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Open settings") }
             }
         }
@@ -174,8 +176,8 @@ fun HomeScreen(
                             detail(
                                 "Personal",
                                 personalBalance,
-                                "Your economic position after earned income, your own spending, debts, receivables and investment value are considered.",
-                                "Opening assets minus liabilities, plus earned income, minus your economic spending, plus receivables, minus remaining borrowing and interest, plus investment gains.",
+                                "Your net worth: everything you own minus everything you owe. Borrowing or lending does not change it.",
+                                "All asset accounts, shared-group balances, money you lent and investment value, minus cards and other liability accounts, borrowed principal and accrued interest.",
                                 listOf(
                                     FinancialDetailLine("Loan receivables", money(totalLoanReceivables(state, now), state.currencyCode, signed = true)),
                                     FinancialDetailLine("Loan liabilities", money(-totalLoanLiabilities(state, now), state.currencyCode, signed = true))
@@ -196,49 +198,16 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SummaryMini("Income", totalIncome, state.currencyCode, true, Modifier.weight(1f)) {
-                            detail(
-                                "Income",
-                                totalIncome,
-                                "All earned income recorded up to today. Borrowed principal and account transfers are not income.",
-                                "Every report line with an earned-income impact is added across your complete history. Shared income uses your allocated share in the all-finances view.",
-                                listOf(FinancialDetailLine("Included entries", allExpenseLines.count { it.incomeImpactMinor > 0L }.toString()))
-                            )
-                        }
-                        SummaryMini("Spent", monthExpense, state.currencyCode, false, Modifier.weight(1f)) {
-                            detail(
-                                "Spent this cycle",
-                                monthExpense,
-                                "Your economic cost during the current cycle. It resets when the next personal cycle begins.",
-                                "Personal expenses, expense-set expenses, your allocated share of shared expenses, loan interest and other spending impacts from ${cycle.start.format(DateTimeFormatter.ofPattern("d MMM"))} to today are added. Loan principal and transfers are excluded.",
-                                listOf(
-                                    FinancialDetailLine("Cycle", "${cycle.start.format(DateTimeFormatter.ofPattern("d MMM"))}–${cycle.endInclusive.format(DateTimeFormatter.ofPattern("d MMM"))}"),
-                                    FinancialDetailLine("Counted report lines", monthLines.count { it.spendingImpactMinor > 0L }.toString())
-                                ),
-                                outgoing = true
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    HeroOutlineMetric("Account out this cycle", -monthAccountOut, state.currencyCode) {
-                        detail(
-                            "Account out this cycle",
-                            monthAccountOut,
-                            "The gross amount that actually left your owned asset accounts during this cycle.",
-                            "Asset-account debits are added, including spending, transfers, full shared payments, loan principal, lending and investment contributions. It can be higher than Spent because not every cash movement is an economic cost.",
-                            outgoing = true
-                        )
-                    }
                 }
             }
         }
-        if (state.homePanels.showCashRequirement) item {
+        item {
+            val showCash = state.homePanels.showCashRequirement
             SectionTitle(
                 "This cycle",
                 icon = Icons.Default.CalendarMonth,
-                description = "${cashRequirement.cycle.start.format(DateTimeFormatter.ofPattern("d MMM"))}–${cashRequirement.cycle.endInclusive.format(DateTimeFormatter.ofPattern("d MMM"))} • ${cashRequirement.dueOccurrenceCount} payment${if (cashRequirement.dueOccurrenceCount == 1) "" else "s"} due"
+                description = "${cycle.start.format(DateTimeFormatter.ofPattern("d MMM"))}–${cycle.endInclusive.format(DateTimeFormatter.ofPattern("d MMM"))}" +
+                    if (showCash) " • ${cashRequirement.dueOccurrenceCount} payment${if (cashRequirement.dueOccurrenceCount == 1) "" else "s"} due" else ""
             )
             Spacer(Modifier.height(16.dp))
             Surface(
@@ -247,44 +216,25 @@ fun HomeScreen(
                 shape = MaterialTheme.shapes.extraLarge,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .55f))
             ) {
-                Column(Modifier.padding(22.dp)) {
-                    Column(Modifier.fillMaxWidth().clickable {
-                        detail(
-                            "Expected total outgo",
-                            cashRequirement.expectedOutgoMinor,
-                            "Everything already paid externally in this cycle plus confirmed obligations that are still due.",
-                            "Paid so far + full loan instalments due + subscriptions and scheduled payments due + unsettled group amounts you owe.",
-                            listOf(
-                                FinancialDetailLine("Paid so far", money(-cashRequirement.paidSoFarMinor, state.currencyCode, signed = true)),
-                                FinancialDetailLine("Still due", money(-cashRequirement.stillDueMinor, state.currencyCode, signed = true))
-                            ),
-                            outgoing = true
-                        )
-                    }) {
-                        Text("Expected total outgo", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            money(-cashRequirement.expectedOutgoMinor, state.currencyCode, signed = true),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "Paid and confirmed commitments for this cycle",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
+                Column(Modifier.padding(18.dp)) {
+                    // Glance: what was spent and what is still due. Everything else is one tap away.
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CycleMetricBox("Paid so far", cashRequirement.paidSoFarMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
-                            detail("Paid so far", cashRequirement.paidSoFarMinor, "External cash that has already left your asset accounts in this cycle.", "The app adds confirmed asset-account outflows and excludes transfers between your own asset accounts.", outgoing = true)
+                        CycleMetricBox("Spent", monthExpense, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
+                            detail(
+                                "Spent this cycle",
+                                monthExpense,
+                                "Your economic cost during the current cycle. It resets when the next personal cycle begins.",
+                                "Personal expenses, expense-set expenses, your share of shared expenses, loan interest and other spending from ${cycle.start.format(DateTimeFormatter.ofPattern("d MMM"))} to today. Loan principal and transfers are excluded.",
+                                listOf(FinancialDetailLine("Counted report lines", monthLines.count { it.spendingImpactMinor > 0L }.toString())),
+                                outgoing = true
+                            )
                         }
-                        CycleMetricBox("Still due", cashRequirement.stillDueMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
+                        if (showCash) CycleMetricBox("Still due", cashRequirement.stillDueMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
                             detail(
                                 "Still due",
                                 cashRequirement.stillDueMinor,
                                 "Confirmed outgoing commitments through the end of this cycle that are not yet recorded as paid.",
-                                "Outstanding loan occurrences, subscriptions/schedules and unsettled shared-group payables are added once.",
+                                "Outstanding loan instalments, subscriptions and schedules, and unsettled group amounts you owe, each added once.",
                                 listOf(
                                     FinancialDetailLine("Loan instalments", money(-cashRequirement.loanPaymentsDueMinor, state.currencyCode, signed = true)),
                                     FinancialDetailLine("Subscriptions/schedules", money(-cashRequirement.scheduledPaymentsDueMinor, state.currencyCode, signed = true)),
@@ -294,18 +244,59 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        CycleMetricBox("After commitments", cashRequirement.availableAfterCommitmentsMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight()) {
-                            detail(
-                                "Available after commitments",
-                                cashRequirement.availableAfterCommitmentsMinor,
-                                "The money expected to remain usable after every still-due cycle commitment is paid.",
-                                "Overall balance minus Still due. Already-paid amounts are not subtracted again."
-                            )
+                    TextButton(onClick = { showCycleBreakdown = !showCycleBreakdown }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (showCycleBreakdown) "Hide breakdown" else "Show breakdown")
+                    }
+                    if (showCycleBreakdown) {
+                        if (showCash) {
+                            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                CycleMetricBox("Expected outgo", cashRequirement.expectedOutgoMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
+                                    detail(
+                                        "Expected total outgo",
+                                        cashRequirement.expectedOutgoMinor,
+                                        "Everything already paid in this cycle plus confirmed obligations that are still due.",
+                                        "Paid so far + Still due.",
+                                        listOf(
+                                            FinancialDetailLine("Paid so far", money(-cashRequirement.paidSoFarMinor, state.currencyCode, signed = true)),
+                                            FinancialDetailLine("Still due", money(-cashRequirement.stillDueMinor, state.currencyCode, signed = true))
+                                        ),
+                                        outgoing = true
+                                    )
+                                }
+                                CycleMetricBox("Paid so far", cashRequirement.paidSoFarMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
+                                    detail("Paid so far", cashRequirement.paidSoFarMinor, "Cash that has already left your asset accounts in this cycle.", "Confirmed asset-account outflows, without transfers between your own asset accounts.", outgoing = true)
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
                         }
-                        CycleMetricBox("Spent this cycle", monthExpense, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
-                            detail("Current-cycle Spent", monthExpense, "Your economic consumption during this cycle.", "Personal spending, your shared portions and loan interest are included; loan principal and internal transfers are excluded.", outgoing = true)
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (showCash) CycleMetricBox("After commitments", cashRequirement.availableAfterCommitmentsMinor, state.currencyCode, Modifier.weight(1f).fillMaxHeight()) {
+                                detail(
+                                    "Available after commitments",
+                                    cashRequirement.availableAfterCommitmentsMinor,
+                                    "The money expected to remain usable after every still-due commitment in this cycle is paid.",
+                                    "Overall balance minus Still due. Already-paid amounts are not subtracted again."
+                                )
+                            }
+                            CycleMetricBox("Account out", monthAccountOut, state.currencyCode, Modifier.weight(1f).fillMaxHeight(), outgoing = true) {
+                                detail(
+                                    "Account out this cycle",
+                                    monthAccountOut,
+                                    "The gross amount that left your own asset accounts during this cycle.",
+                                    "All asset-account debits, including spending, transfers, full shared payments, loan principal, lending and investment contributions. It can be higher than Spent because not every cash movement is a cost.",
+                                    outgoing = true
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        CycleMetricBox("Income, all time", totalIncome, state.currencyCode, Modifier.fillMaxWidth()) {
+                            detail(
+                                "Income",
+                                totalIncome,
+                                "All earned income recorded up to today. Borrowed principal and account transfers are not income.",
+                                "Every report line with an earned-income impact, across your complete history. Shared income uses your share.",
+                                listOf(FinancialDetailLine("Included entries", allExpenseLines.count { it.incomeImpactMinor > 0L }.toString()))
+                            )
                         }
                     }
                 }
@@ -315,7 +306,7 @@ fun HomeScreen(
             SectionTitle("Upcoming payments", icon = Icons.Default.EventRepeat, description = "Loans, subscriptions, and scheduled obligations")
             Spacer(Modifier.height(16.dp))
             AppCard(Modifier.fillMaxWidth()) {
-                if (tomorrowOutgoing > allBalance) {
+                if (tomorrowOutgoing > 0L && tomorrowOutgoing > allBalance) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.WarningAmber, null, tint = ExpenseRed)
                         Spacer(Modifier.width(8.dp))
@@ -395,7 +386,7 @@ fun HomeScreen(
                     Column { Text("You owe", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(money(-liabilities, state.currencyCode, signed = true), color = ExpenseRed, fontWeight = FontWeight.Bold) }
                     Column(horizontalAlignment = Alignment.End) { Text("Owed to you", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(money(receivables, state.currencyCode), color = IncomeGreen, fontWeight = FontWeight.Bold) }
                 }
-                Text("Personal ${money(personalBalance, state.currencyCode, signed = true)} starts from balances you explicitly enter, adds earned income and investment gains, subtracts your economic spending, then adds lending receivables and subtracts borrowed principal plus accrued interest. Borrowed cash remains usable in Overall but is never treated as earned Personal value.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Personal ${money(personalBalance, state.currencyCode, signed = true)} is your net worth. A loan adds the same amount to cash and to what is owed, so it changes Personal only through interest and how the money is spent.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.loans.isEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = onAddLoan, modifier = Modifier.fillMaxWidth()) { Text("Add borrowing or lending") }
@@ -569,38 +560,7 @@ private fun BalancePart(label: String, amount: Long, currency: String, modifier:
     Surface(modifier.clickable(onClick = onClick), color = accents.heroContent.copy(alpha = .11f), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(11.dp)) {
             Text(label, color = accents.heroMuted, style = MaterialTheme.typography.bodySmall)
-            Text(money(amount, currency, signed = true), color = accents.heroContent, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun SummaryMini(label: String, amount: Long, currency: String, income: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val accents = NimbusVisuals.accents
-    Surface(modifier.clickable(onClick = onClick), color = accents.heroContent.copy(alpha = .1f), shape = MaterialTheme.shapes.large) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (income) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward, null, tint = if (income) Color(0xFF76E2AA) else Color(0xFFFFA3A3))
-            Spacer(Modifier.width(8.dp))
-            Column {
-                Text(label, color = accents.heroContent.copy(alpha = .72f), style = MaterialTheme.typography.bodySmall)
-                Text(money(if (income) amount else -amount, currency, signed = true), color = accents.heroContent, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroOutlineMetric(label: String, amount: Long, currency: String, onClick: () -> Unit) {
-    val accents = NimbusVisuals.accents
-    Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = Color.Transparent,
-        shape = MaterialTheme.shapes.large,
-        border = androidx.compose.foundation.BorderStroke(1.dp, accents.heroContent.copy(alpha = .38f))
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = accents.heroMuted)
-            Text(money(amount, currency, signed = true), color = accents.heroContent, fontWeight = FontWeight.Bold)
+            FitText(money(amount, currency, signed = true), color = accents.heroContent, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -636,7 +596,7 @@ private fun CycleMetricBox(
         ) {
             Text(label, style = MaterialTheme.typography.bodySmall, color = accents.heroMuted)
             Spacer(Modifier.height(5.dp))
-            Text(
+            FitText(
                 money(displayed, currency, signed = true),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,

@@ -6,6 +6,7 @@ import com.nimbus.finance.data.FriendGroup
 import com.nimbus.finance.data.Loan
 import com.nimbus.finance.data.LoanDirection
 import com.nimbus.finance.data.SharedExpense
+import com.nimbus.finance.data.Settlement
 import com.nimbus.finance.data.TransactionType
 import com.nimbus.finance.data.AccountNature
 import com.nimbus.finance.data.AccountLiquidity
@@ -66,6 +67,13 @@ fun totalGroupPayables(state: FinanceState): Long = state.groups.sumOf { group -
     (-(groupBalances(group)[state.ownerName] ?: 0L)).coerceAtLeast(0L)
 }
 
+/**
+ * The owner's account for a settlement. Group records are shared, so an account
+ * recorded by another member is ignored unless it is one of the owner's accounts.
+ */
+fun settlementAccountId(state: FinanceState, settlement: Settlement): String =
+    settlement.account?.takeIf { id -> state.financialAccounts.any { it.id == id } } ?: DEFAULT_BANK_ACCOUNT_ID
+
 /** Available money is the current balance of liquid asset accounts only. */
 fun loanCashBalance(state: FinanceState): Long {
     val receivedOrGiven = state.loans.sumOf { it.initialAccountChangeMinor }
@@ -103,30 +111,12 @@ fun netPosition(state: FinanceState, asOf: LocalDate = LocalDate.now()): Long {
 }
 
 /**
- * Home's Personal figure follows the product definition: lifetime earned income
- * minus the user's own spending share, plus lending receivables, minus borrowing
- * liabilities. Loan principal cash remains in Overall and is not counted here as
- * newly earned wealth.
+ * Home's Personal figure is net worth: everything the user owns minus everything
+ * they owe. Borrowing or lending only moves value between cash and a loan, so it
+ * leaves Personal unchanged; earning, spending, interest and investment gains or
+ * losses change it.
  */
-fun personalNetWorth(state: FinanceState, asOf: LocalDate = LocalDate.now()): Long {
-    fun afterOpening(accountReference: String?, epochDay: Long): Boolean {
-        if (accountReference == null) return true
-        val account = state.financialAccounts.firstOrNull { it.id == accountReference || it.name.equals(accountReference, true) }
-        return account?.openingEpochDay?.let { epochDay >= it } ?: true
-    }
-    val reportState = state.copy(
-        transactions = state.transactions.filter { afterOpening(it.account, it.epochDay) },
-        loanPayments = state.loanPayments.filter { afterOpening(it.account, it.epochDay) },
-        loans = state.loans.filter { afterOpening(it.account, it.startEpochDay) },
-        investmentEntries = state.investmentEntries.filter { afterOpening(it.personalAccountId, it.epochDay) }
-    )
-    val lifetime = reportLines(reportState, ReportQuery(LocalDate.of(1900, 1, 1), asOf))
-    val openingPosition = state.financialAccounts.sumOf { account ->
-        if (account.nature == AccountNature.ASSET) account.openingBalanceMinor else -account.openingBalanceMinor
-    }
-    return openingPosition + lifetime.sumOf { it.incomeImpactMinor - it.expenseImpactMinor } +
-        totalLoanReceivables(state, asOf) - totalLoanLiabilities(state, asOf) + totalInvestmentUnrealizedGain(state, asOf)
-}
+fun personalNetWorth(state: FinanceState, asOf: LocalDate = LocalDate.now()): Long = netPosition(state, asOf)
 
 /** Money other people or organisations owe this user, without offsetting their separate debts. */
 fun amountOwedToUser(state: FinanceState, asOf: LocalDate = LocalDate.now()): Long =
@@ -214,7 +204,10 @@ fun accountBalances(state: FinanceState, asOf: LocalDate = LocalDate.now()): Map
                 settlement.toUserId?.let { it == ownerUserId } ?: (settlement.to == state.ownerName) -> settlement.amountMinor
                 else -> 0L
             }
-            if (change != 0L && applies(DEFAULT_BANK_ACCOUNT_ID, settlement.epochDay)) balances[DEFAULT_BANK_ACCOUNT_ID] = balances.getOrDefault(DEFAULT_BANK_ACCOUNT_ID, 0L) + change
+            val id = settlementAccountId(state, settlement)
+            if (change != 0L && applies(id, settlement.epochDay)) {
+                balances[id] = balances.getOrDefault(id, 0L) + transactionChange(id, change > 0, kotlin.math.abs(change))
+            }
         }
     }
     state.loans.forEach { loan ->

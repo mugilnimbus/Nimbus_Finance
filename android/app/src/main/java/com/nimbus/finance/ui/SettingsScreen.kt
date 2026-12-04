@@ -981,7 +981,7 @@ private fun FinancialAccountDialog(
     var nature by remember(existing) { mutableStateOf(existing?.nature ?: AccountNature.ASSET) }
     var liquidity by remember(existing) { mutableStateOf(existing?.liquidity ?: AccountLiquidity.LIQUID) }
     var useOpeningBalance by remember(existing) { mutableStateOf(existing?.openingEpochDay != null) }
-    var opening by remember(existing) { mutableStateOf(existing?.openingBalanceMinor?.takeIf { it != 0L }?.let { (it / 100.0).toString() }.orEmpty()) }
+    var opening by remember(existing) { mutableStateOf(existing?.openingBalanceMinor?.takeIf { it != 0L }?.let { minorInput(it) }.orEmpty()) }
     var openingDate by remember(existing) { mutableStateOf(existing?.openingEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.now()) }
     val openingMinor = opening.takeIf { it.isNotBlank() }?.let(::parseMinor) ?: 0L
     val duplicate = existingNames.any { it.equals(name.trim(), true) }

@@ -25,8 +25,18 @@ data class CurrencyUnit(
     }
 
     companion object {
+        /**
+         * Android's ICU-backed Currency.getInstance accepts any well-formed
+         * three-letter code, so membership in the platform's known currencies
+         * is the ISO-4217 check on both Android and the JVM.
+         */
+        private val knownCodes: Set<String> by lazy {
+            Currency.getAvailableCurrencies().mapTo(HashSet()) { it.currencyCode }
+        }
+
         fun iso(code: String): CurrencyUnit {
             val normalized = code.trim().uppercase()
+            require(normalized in knownCodes) { "unknown ISO-4217 currency: $normalized" }
             val currency = runCatching { Currency.getInstance(normalized) }
                 .getOrElse { throw IllegalArgumentException("unknown ISO-4217 currency: $normalized", it) }
             val digits = currency.defaultFractionDigits

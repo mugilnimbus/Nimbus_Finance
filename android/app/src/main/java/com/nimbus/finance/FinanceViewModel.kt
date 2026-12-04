@@ -511,14 +511,15 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         syncManager.schedule()
     }
 
-    fun saveSettlement(groupId: String, id: String? = null, from: String, to: String, amountMinor: Long, date: LocalDate = LocalDate.now()) {
+    fun saveSettlement(groupId: String, id: String? = null, from: String, to: String, amountMinor: Long, date: LocalDate = LocalDate.now(), account: String? = null) {
         if (amountMinor <= 0 || from == to) return
         val group = state.value.groups.firstOrNull { it.id == groupId } ?: return
         fun userIdFor(displayName: String): String? = group.memberAccounts.firstOrNull { it.displayName == displayName }?.userId
             ?: syncManager.currentUser()?.takeIf { it.displayName == displayName }?.id
         val settlement = Settlement(
             id ?: UUID.randomUUID().toString(), from, to, amountMinor, date.toEpochDay(),
-            fromUserId = userIdFor(from), toUserId = userIdFor(to)
+            fromUserId = userIdFor(from), toUserId = userIdFor(to),
+            account = account?.takeIf { state.value.ownerName == from || state.value.ownerName == to }
         )
         repository.update(listOf(FinanceRepository.upsert("SETTLEMENT", settlement.id, "GROUP", groupId, json.encodeToString(settlement)))) { state ->
             state.copy(groups = state.groups.map { group ->
@@ -528,7 +529,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         syncManager.schedule()
     }
 
-    fun addSettlement(groupId: String, from: String, to: String, amountMinor: Long) = saveSettlement(groupId, from = from, to = to, amountMinor = amountMinor)
+    fun addSettlement(groupId: String, from: String, to: String, amountMinor: Long, account: String?) =
+        saveSettlement(groupId, from = from, to = to, amountMinor = amountMinor, account = account)
 
     fun deleteSettlement(groupId: String, id: String) {
         repository.update(listOf(FinanceRepository.delete("SETTLEMENT", id, "GROUP", groupId))) { current ->

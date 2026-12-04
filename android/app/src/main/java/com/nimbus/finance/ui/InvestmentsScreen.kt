@@ -328,7 +328,7 @@ private fun InvestmentEditorDialog(existing: Investment?, onDismiss: () -> Unit,
     val draft = rememberEntryDraft("investment", existing?.id)
     var name by draft.remember("name") { mutableStateOf(existing?.name.orEmpty()) }
     var kind by draft.remember("kind") { mutableStateOf(existing?.kind ?: InvestmentKind.PASSIVE) }
-    var ownership by draft.remember("ownership") { mutableStateOf(existing?.let { (it.ownershipBps / 100.0).toString() } ?: "100") }
+    var ownership by draft.remember("ownership") { mutableStateOf(existing?.let { minorInput(it.ownershipBps) } ?: "100") }
     var date by draft.remember("date") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.startEpochDay) } ?: LocalDate.now()) }
     var description by draft.remember("description") { mutableStateOf(existing?.description.orEmpty()) }
     var ledgerScope by draft.remember("ledgerScope") { mutableStateOf(existing?.ledgerScope ?: BusinessLedgerScope.WHOLE_COMPANY) }
@@ -367,13 +367,13 @@ internal fun InvestmentEntryEditorSheet(state: FinanceState, investment: Investm
     val draft = rememberEntryDraft("investment-entry", existing?.id, investment.id)
     val businessAccounts = state.investmentAccounts.filter { it.investmentId == investment.id && (it.active || it.id in setOf(existing?.investmentAccountId, existing?.toInvestmentAccountId)) }
     var type by draft.remember("type") { mutableStateOf(existing?.type ?: InvestmentEntryType.CONTRIBUTION) }
-    var amount by draft.remember("amount") { mutableStateOf(existing?.let { (it.amountMinor / 100.0).toString() }.orEmpty()) }
+    var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     var category by draft.remember("category") { mutableStateOf(existing?.category ?: type.label) }
     var personalAccount by draft.remember("personalAccount") { mutableStateOf(existing?.personalAccountId ?: state.financialAccounts.firstOrNull { it.active }?.id) }
     var businessAccount by draft.remember("businessAccount") { mutableStateOf(existing?.investmentAccountId ?: businessAccounts.firstOrNull()?.id) }
     var targetAccount by draft.remember("targetAccount") { mutableStateOf(existing?.toInvestmentAccountId ?: businessAccounts.drop(1).firstOrNull()?.id) }
-    var basis by draft.remember("basis") { mutableStateOf(existing?.basisMinor?.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty()) }
-    var principal by draft.remember("principal") { mutableStateOf(existing?.principalMinor?.takeIf { it > 0 }?.let { (it / 100.0).toString() }.orEmpty()) }
+    var basis by draft.remember("basis") { mutableStateOf(existing?.basisMinor?.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty()) }
+    var principal by draft.remember("principal") { mutableStateOf(existing?.principalMinor?.takeIf { it > 0 }?.let { minorInput(it) }.orEmpty()) }
     var counterparty by draft.remember("counterparty") { mutableStateOf(existing?.counterparty.orEmpty()) }
     var date by draft.remember("date") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.epochDay) } ?: LocalDate.now()) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }

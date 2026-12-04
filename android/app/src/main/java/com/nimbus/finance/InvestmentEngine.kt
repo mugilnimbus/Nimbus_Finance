@@ -66,7 +66,7 @@ fun investmentSummary(state: FinanceState, investment: Investment, asOf: LocalDa
     val disposedBasis = entries.filter { it.type in setOf(InvestmentEntryType.INVESTMENT_SALE, InvestmentEntryType.CAPITAL_RETURN) }.sumOf { it.basisMinor }
     val basis = (contributed - disposedBasis).coerceAtLeast(0)
     val realized = entries.filter { it.type == InvestmentEntryType.INVESTMENT_SALE }.sumOf { it.amountMinor - it.basisMinor } +
-        entries.filter { it.type == InvestmentEntryType.CAPITAL_RETURN }.sumOf { (it.amountMinor - it.basisMinor).coerceAtLeast(0) } -
+        entries.filter { it.type == InvestmentEntryType.CAPITAL_RETURN }.sumOf { it.amountMinor - it.basisMinor } -
         entries.filter { it.type == InvestmentEntryType.INVESTMENT_FEE }.sumOf { it.amountMinor }
     val dividends = entries.filter { it.type == InvestmentEntryType.DIVIDEND }.sumOf { it.amountMinor }
     val ownerSalary = entries.filter { it.type == InvestmentEntryType.OWNER_SALARY }.sumOf { it.amountMinor }
