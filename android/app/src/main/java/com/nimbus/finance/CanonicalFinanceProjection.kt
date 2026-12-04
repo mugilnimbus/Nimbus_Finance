@@ -42,8 +42,18 @@ class CanonicalFinanceProjection {
             ReportQuery(LocalDate.of(1900, 1, 1), LocalDate.of(2200, 12, 31))
         )
         return allLines.map { line ->
-            val group = state.groups.firstOrNull { it.name == line.scope }
-            val investment = state.investments.firstOrNull { it.name == line.scope }
+            // Match by record ID, not by display name: a group or investment may be
+            // named "Personal" or "Loans", like the scopes of other report lines.
+            val group = if (line.id.startsWith("group:") || line.id.startsWith("settlement:")) {
+                val groupId = line.id.substringAfter(':').substringBefore(':')
+                state.groups.firstOrNull { it.id == groupId }
+            } else null
+            val investment = if (line.id.startsWith("investment:")) {
+                val entryId = line.id.substringAfter("investment:")
+                state.investmentEntries.firstOrNull { it.id == entryId }
+                    ?.let { entry -> state.investments.firstOrNull { it.id == entry.investmentId } }
+            } else null
+            val sharedTitle = group?.expenses?.firstOrNull { line.id == "group:${group.id}:${it.id}" }?.title
             val scopeType = when {
                 group != null -> ScopeType.GROUP
                 investment != null -> ScopeType.BUSINESS
@@ -85,7 +95,7 @@ class CanonicalFinanceProjection {
                 cashInMinor = line.cashInImpactMinor,
                 cashOutMinor = line.cashOutImpactMinor,
                 accountDeltaMinor = accountDelta(line, account),
-                title = line.lineItemDescription.ifBlank { line.category }.take(160),
+                title = (sharedTitle ?: line.lineItemDescription.ifBlank { line.category }).take(160),
                 merchantOrCounterparty = line.accountOrPayer.take(160),
                 categoryLabel = line.category.take(80),
                 accountLabel = account?.name.orEmpty().take(120),

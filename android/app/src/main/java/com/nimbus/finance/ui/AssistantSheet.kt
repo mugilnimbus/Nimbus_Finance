@@ -107,6 +107,13 @@ fun FinanceAssistantSheet(
                             DetailRow("Session total", "${state.telemetry.totalTokensUsed} tokens")
                             DetailRow("Lifetime total", "${state.lifetimeTelemetry.totalTokens} tokens")
                             DetailRow("Retained context", "${state.telemetry.estimatedContextTokens} / ${state.telemetry.contextLimit}")
+                            if (state.telemetry.trace.isNotEmpty()) {
+                                HorizontalDivider()
+                                Text("Steps, newest last", style = MaterialTheme.typography.labelLarge)
+                                state.telemetry.trace.takeLast(12).forEach { event ->
+                                    Text("${event.label}: ${event.detail}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
                     }
                 }

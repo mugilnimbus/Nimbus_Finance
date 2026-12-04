@@ -143,4 +143,24 @@ class FinanceAssistantTest {
         assertFalse(context.contains("accounts"))
         assertFalse(context.contains("categories"))
     }
+
+    @Test
+    fun toolResultsAreSizedToTheSessionContext() {
+        val limit = assistantToolResultLimit(contextTokens = 4_096, maxOutputTokens = 384, systemPromptCharacters = 3_000)
+        assertTrue(limit < 20_000)
+        assertEquals((((4_096 - 384) * 4) - 3_000) / 2, limit)
+        val large = org.json.JSONObject().put("status", "OK").put("tool", "query_activity").put("data", "x".repeat(limit)).toString()
+        val delivered = org.json.JSONObject(compactAssistantToolResult(large, limit))
+        assertEquals("ERROR", delivered.getString("status"))
+        assertEquals("RESULT_TOO_LARGE", delivered.getJSONObject("error").getString("code"))
+        assertEquals(20_000, assistantToolResultLimit(16_384, 384, 3_000))
+    }
+
+    @Test
+    fun financeLabelRequiresEveryNumberToComeFromToolResults() {
+        val results = """{"status":"OK","data":{"overallAvailable":"INR 123456.00","dueOccurrenceCount":2}}"""
+        assertTrue(numbersAreGrounded("You have INR 1,23,456.00 available and 2 payments due.", results))
+        assertTrue(numbersAreGrounded("No amounts here.", results))
+        assertFalse(numbersAreGrounded("You have INR 1,25,000.00 available.", results))
+    }
 }

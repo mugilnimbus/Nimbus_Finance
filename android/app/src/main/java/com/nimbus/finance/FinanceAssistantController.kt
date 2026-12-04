@@ -182,6 +182,10 @@ class FinanceAssistantController(
             _state.value = _state.value.copy(messages = _state.value.messages + message, busy = true, partial = "", error = null)
             withContext(Dispatchers.IO) { store.saveMessage(message.id, _state.value.conversationId, "USER", clean, "DELIVERED", message.id, System.currentTimeMillis()) }
             runCatching { runToolLoop(clean, screen, financeState) }.onFailure { failure ->
+                // A failed turn can leave the session full, closed, disconnected, or
+                // waiting on an unanswered tool call. Open a fresh one next time.
+                runCatching { inferenceSession?.close() }
+                inferenceSession = null
                 val error = userError(failure)
                 addAssistantMessage(error, authoritative = false)
                 _state.value = _state.value.copy(error = error)
@@ -309,6 +313,7 @@ class FinanceAssistantController(
         recordUsage(response.usage)
         var raw = response.text
         var usedFinanceData = false
+        val toolResults = StringBuilder()
         var awaitingToolCorrection = false
         var auditedUngroundedFinal = false
         repeat(_state.value.settings.maxToolCalls) {
@@ -324,6 +329,17 @@ class FinanceAssistantController(
             }
             when (val directive = parsed.getOrThrow()) {
                 is AssistantModelDirective.Clarification -> {
+                    if (!usedFinanceData && !auditedUngroundedFinal) {
+                        // A named group, loan or account can usually be looked up instead of asked about.
+                        auditedUngroundedFinal = true
+                        trace("Grounding", "Gemma asked a question before using a tool; checking once")
+                        response = session.sendUserMessageDetailed(ungroundedFinalAuditRequest(userText)) { delta ->
+                            _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
+                        }
+                        recordUsage(response.usage)
+                        raw = response.text
+                        return@repeat
+                    }
                     trace("Clarification", "The model requested one missing detail")
                     addAssistantMessage(directive.message, false)
                     return
@@ -350,12 +366,17 @@ class FinanceAssistantController(
                         raw = response.text
                         return@repeat
                     }
-                    trace("Answer", if (usedFinanceData) "Answered from Finance tool results" else "Answered without a financial claim")
-                    addAssistantMessage(directive.message, authoritative = usedFinanceData)
+                    val grounded = usedFinanceData && numbersAreGrounded(directive.message, toolResults.toString())
+                    trace("Answer", when {
+                        grounded -> "Answered from Finance tool results"
+                        usedFinanceData -> "Answer contains numbers that are not in the Finance results"
+                        else -> "Answered without a financial claim"
+                    })
+                    addAssistantMessage(directive.message, authoritative = grounded)
                     return
                 }
                 is AssistantModelDirective.ToolCall -> {
-                    trace("Tool", "${directive.name} requested; Finance will validate and calculate it")
+                    trace("Tool", "${directive.name} ${directive.arguments.toString().take(200)}")
                     _state.value = _state.value.copy(
                         telemetry = _state.value.telemetry.copy(toolCallCount = _state.value.telemetry.toolCallCount + 1)
                     )
@@ -363,10 +384,15 @@ class FinanceAssistantController(
                         tools.execute(_state.value.conversationId, directive.name, directive.arguments)
                     }
                     _state.value = _state.value.copy(partial = "")
-                    val deliveredResult = compactAssistantToolResult(result.resultJson)
+                    val settings = _state.value.settings
+                    val deliveredResult = compactAssistantToolResult(
+                        result.resultJson,
+                        assistantToolResultLimit(settings.contextTokens, settings.maxOutputTokens, settings.systemPrompt.length)
+                    )
                     val status = runCatching { JSONObject(deliveredResult).optString("status") }.getOrDefault("ERROR")
                     if (status == "OK") {
                         usedFinanceData = true
+                        toolResults.append(deliveredResult)
                         awaitingToolCorrection = false
                         trace("Finance", "Returned validated read-only data to Gemma")
                     } else {
@@ -433,6 +459,17 @@ class FinanceAssistantController(
             telemetry = current.copy(trace = (current.trace + AssistantTraceEvent(label = label, detail = detail)).takeLast(40))
         )
     }
+}
+
+/**
+ * True when every number in the answer also appears in the Finance tool results,
+ * ignoring thousands separators. Only then is the answer labelled as calculated by Finance.
+ */
+internal fun numbersAreGrounded(message: String, toolResults: String): Boolean {
+    val source = toolResults.replace(",", "")
+    return Regex("\\d[\\d,]*(?:\\.\\d+)?").findAll(message)
+        .map { it.value.replace(",", "") }
+        .all { it in source }
 }
 
 internal fun directiveRepairRequest(failure: Throwable?): String {

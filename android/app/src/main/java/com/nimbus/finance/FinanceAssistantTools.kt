@@ -78,16 +78,23 @@ data class AssistantToolResult(
 private class ToolContractException(
     val code: String,
     val mistake: String,
-    val correction: String
+    val correction: String,
+    val retryable: Boolean = true
 ) : IllegalArgumentException(mistake)
 
 /** Read-only, bounded Finance tool registry. All calculations remain inside Finance. */
-class FinanceAssistantTools(private val repository: FinanceRepository) {
+class FinanceAssistantTools(
+    private val currentState: () -> FinanceState,
+    private val today: () -> LocalDate = { LocalDate.now() }
+) {
+    constructor(repository: FinanceRepository) : this({ repository.state.value })
+
     private val projection = CanonicalFinanceProjection()
 
     fun execute(conversationId: String, name: String, arguments: JSONObject): AssistantToolResult {
         @Suppress("UNUSED_VARIABLE") val retainedConversation = conversationId
         return try {
+            val arguments = arguments.withoutNulls()
             when (name) {
                 "query_activity" -> queryActivity(arguments)
                 "current_financial_status" -> currentFinancialStatus(arguments)
@@ -103,7 +110,7 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
                 )
             }
         } catch (failure: ToolContractException) {
-            AssistantToolResult(assistantToolError(name, failure.code, failure.mistake, failure.correction).toString(), authoritative = false)
+            AssistantToolResult(assistantToolError(name, failure.code, failure.mistake, failure.correction, failure.retryable).toString(), authoritative = false)
         } catch (failure: Exception) {
             AssistantToolResult(
                 assistantToolError(
@@ -120,11 +127,11 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
 
     private fun queryActivity(args: JSONObject): AssistantToolResult {
         args.requireOnly(
-            "start", "endInclusive", "directions", "types", "account", "category", "loan", "schedule", "investment", "group", "text",
-            "groupBy", "sort", "offset", "limit", "minimumAmountMinor", "maximumAmountMinor"
+            "period", "start", "endInclusive", "directions", "types", "account", "category", "loan", "schedule", "investment", "group", "text",
+            "groupBy", "sort", "offset", "limit", "minimumAmount", "maximumAmount"
         )
-        val state = repository.state.value
-        val range = args.optionalRange("start", "endInclusive")
+        val state = currentState()
+        val range = activityRange(args, state, today())
         val account = args.optionalReference("account")?.let { resolveAccount(state, it) }
         val category = args.optionalReference("category")?.let { ref ->
             resolveReference("category", ref, state.categories.filter { it.active }.map { it.id to it.name })
@@ -135,8 +142,8 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
         val group = args.optionalReference("group")?.let { resolveReference("group", it, state.groups.map { group -> group.id to group.name }) }
         val query = FinanceQuery(
             dateRange = range?.let { QueryDateRange(it.first.toEpochDay(), it.second.toEpochDay()) },
-            factTypes = args.enumSet<FinanceFactType>("types"),
-            directions = args.enumSet<QueryDirection>("directions"),
+            factTypes = args.enumSet<FinanceFactType>("types", ignore = DIRECTION_WORDS.keys),
+            directions = args.enumSet<QueryDirection>("directions", ignore = DIRECTION_WORDS.keys) + args.directionWords(),
             accountIds = account?.let { setOf(canonicalId("account", it.id)) } ?: emptySet(),
             categoryIds = category?.let { setOf(canonicalId("category", it.first)) } ?: emptySet(),
             loanIds = loan?.let { setOf(canonicalId("loan", it.first)) } ?: emptySet(),
@@ -144,20 +151,26 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
             investmentIds = investment?.let { setOf(canonicalId("investment", it.first)) } ?: emptySet(),
             groupIds = group?.let { setOf(canonicalId("group", it.first)) } ?: emptySet(),
             text = args.optionalReference("text")?.take(160),
-            minimumGrossMinor = args.optionalNonNegativeLong("minimumAmountMinor"),
-            maximumGrossMinor = args.optionalNonNegativeLong("maximumAmountMinor"),
+            minimumGrossMinor = args.optionalAmount("minimumAmount", state.currencyCode),
+            maximumGrossMinor = args.optionalAmount("maximumAmount", state.currencyCode),
             groupBy = args.optionalEnum("groupBy", QueryGroupBy.NONE),
             sort = args.optionalEnum("sort", QuerySort.NEWEST_FIRST),
             offset = args.optionalBoundedInt("offset", 0, 0, 1_000_000),
-            limit = args.optionalBoundedInt("limit", 20, 1, 25)
+            limit = args.optionalBoundedInt("limit", 10, 1, 25)
         )
         val result = FinanceQueryEngine.query(projection.facts(state), query)
-        return AssistantToolResult(ok("query_activity").put("data", result.toSafeJson()).toString())
+        val data = result.toSafeJson()
+        if (range != null) data.put("range", JSONObject().put("start", range.first.toString()).put("endInclusive", range.second.toString()))
+        if (result.totalMatchingCount == 0 && range != null) {
+            // Small models often guess the wrong year or month; say so plainly.
+            data.put("note", "No records between ${range.first} and ${range.second}. Today is ${today()}. For relative dates use period.")
+        }
+        return AssistantToolResult(ok("query_activity").put("data", data).toString())
     }
 
     private fun currentFinancialStatus(args: JSONObject): AssistantToolResult {
         args.requireOnly("asOf")
-        val state = repository.state.value
+        val state = currentState()
         val asOf = args.optionalDate("asOf") ?: LocalDate.now()
         val cycle = monthlyCycle(asOf, state.monthStartDay)
         val factsThroughAsOf = projection.facts(state).filter { it.moment.epochDay <= asOf.toEpochDay() }
@@ -181,7 +194,7 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
             .put("asOf", asOf.toString())
             .put("currency", state.currencyCode)
             .put("overallAvailable", toolMoney(overallAsOf, state.currencyCode))
-            .put("personalEconomicPosition", toolMoney(personalNetWorth(state, asOf), state.currencyCode))
+            .put("personalNetWorth", toolMoney(personalNetWorth(state, asOf), state.currencyCode))
             .put("owedToYou", toolMoney(amountOwedToUser(state, asOf), state.currencyCode))
             .put("owedByYou", toolMoney(groupPayables + loanLiabilities + cardLiabilities, state.currencyCode))
             .put("groupPayables", toolMoney(groupPayables, state.currencyCode))
@@ -214,10 +227,11 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
 
     private fun queryLoans(args: JSONObject): AssistantToolResult {
         args.requireOnly("query", "asOf")
-        val state = repository.state.value
+        val state = currentState()
         val asOf = args.optionalDate("asOf") ?: LocalDate.now()
         val needle = args.optionalReference("query")?.lowercase()
-        val loans = state.loans.filter { loan -> needle == null || needle in loan.counterparty.lowercase() || needle == loan.id.lowercase() }
+        val loans = state.loans.filter { loan -> nameMatches(needle, loan.id, loan.counterparty) }
+            .requireFound(needle, "loan", state.loans.map { it.counterparty })
         val items = loans.take(20).map { loan ->
             val payments = state.loanPayments.filter { it.loanId == loan.id && it.epochDay <= asOf.toEpochDay() }.sortedByDescending { it.epochDay }
             val next = nextLoanDue(loan, state)
@@ -241,18 +255,19 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
 
     private fun queryCreditCards(args: JSONObject): AssistantToolResult {
         args.requireOnly("query", "asOf", "start", "endInclusive")
-        val state = repository.state.value
+        val state = currentState()
         val asOf = args.optionalDate("asOf") ?: LocalDate.now()
         val range = args.optionalRange("start", "endInclusive")
         val needle = args.optionalReference("query")?.lowercase()
         val cards = state.financialAccounts.filter { it.active && it.type == FinancialAccountType.CREDIT_CARD }
-            .filter { needle == null || needle in it.name.lowercase() || needle == it.id.lowercase() }
+            .filter { nameMatches(needle, it.id, it.name) }
+            .requireFound(needle, "credit card", state.financialAccounts.filter { it.active && it.type == FinancialAccountType.CREDIT_CARD }.map { it.name })
         val balances = accountBalances(state, asOf)
         val facts = projection.facts(state)
         val items = cards.take(10).map { card ->
             val activity = FinanceQueryEngine.query(facts, FinanceQuery(
                 dateRange = range?.let { QueryDateRange(it.first.toEpochDay(), it.second.toEpochDay()) },
-                creditCardAccountIds = setOf(canonicalId("account", card.id)), limit = 20
+                creditCardAccountIds = setOf(canonicalId("account", card.id)), limit = 10
             ))
             JSONObject().put("id", card.id).put("name", card.name)
                 .put("balanceOwed", toolMoney(balances[card.id] ?: 0L, state.currencyCode))
@@ -264,14 +279,14 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
 
     private fun querySchedules(args: JSONObject): AssistantToolResult {
         args.requireOnly("query", "from", "to")
-        val state = repository.state.value
+        val state = currentState()
         val from = args.optionalDate("from") ?: LocalDate.now()
         val to = args.optionalDate("to") ?: from.plusYears(1)
         if (to.isBefore(from)) throw ToolContractException("INVALID_DATE_RANGE", "to is before from.", "Use ISO dates with from on or before to.")
         val needle = args.optionalReference("query")?.lowercase()
         val schedules = state.scheduledPayments.filter { payment ->
-            needle == null || needle in payment.title.lowercase() || needle in payment.category.lowercase() || needle == payment.id.lowercase()
-        }
+            nameMatches(needle, payment.id, payment.title, payment.category)
+        }.requireFound(needle, "schedule", state.scheduledPayments.map { it.title })
         val scheduleItems = schedules.take(50).map { payment ->
             val next = nextScheduledDue(payment)
             JSONObject().put("id", payment.id).put("title", payment.title).put("active", payment.active)
@@ -293,12 +308,12 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
 
     private fun queryInvestments(args: JSONObject): AssistantToolResult {
         args.requireOnly("query", "asOf")
-        val state = repository.state.value
+        val state = currentState()
         val asOf = args.optionalDate("asOf") ?: LocalDate.now()
         val needle = args.optionalReference("query")?.lowercase()
         val matches = investmentSummaries(state, asOf).filter { summary ->
-            needle == null || needle in summary.investment.name.lowercase() || needle == summary.investment.id.lowercase()
-        }
+            nameMatches(needle, summary.investment.id, summary.investment.name)
+        }.requireFound(needle, "investment", state.investments.map { it.name })
         val items = matches.take(50).map { summary ->
             JSONObject().put("id", summary.investment.id).put("name", summary.investment.name)
                 .put("kind", summary.investment.kind.name).put("archived", summary.investment.archived)
@@ -318,9 +333,10 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
 
     private fun queryGroups(args: JSONObject): AssistantToolResult {
         args.requireOnly("query")
-        val state = repository.state.value
+        val state = currentState()
         val needle = args.optionalReference("query")?.lowercase()
-        val matches = state.groups.filter { group -> needle == null || needle in group.name.lowercase() || needle == group.id.lowercase() }
+        val matches = state.groups.filter { group -> nameMatches(needle, group.id, group.name) }
+            .requireFound(needle, "group", state.groups.map { it.name })
         val items = matches.take(50).map { group ->
                 val balances = groupBalances(group)
                 JSONObject().put("id", group.id).put("name", group.name).put("members", JSONArray(group.members))
@@ -343,7 +359,9 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
         val candidates = values.filter { it.second.contains(value, true) }
         if (candidates.size == 1) return candidates.single()
         if (candidates.isEmpty()) throw ToolContractException(
-            "NOT_FOUND", "No $kind matches '$value'.", "Use an exact $kind name or ID returned by a read tool."
+            "NOT_FOUND", "No $kind matches '$value'.",
+            if (values.isEmpty()) "There are no ${kind}s." else "Known ${kind}s: ${values.take(12).joinToString { it.second }}.",
+            retryable = values.isNotEmpty()
         )
         throw ToolContractException(
             "AMBIGUOUS_REFERENCE", "'$value' matches more than one $kind: ${candidates.take(8).joinToString { it.second }}.",
@@ -367,11 +385,11 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
             Shapes: {"type":"tool_call","id":"1","name":"tool","arguments":{}} or {"type":"final","message":"answer"} or {"type":"clarification","message":"question"}.
             Tools:
             current_financial_status(asOf?): current cash, balances, cycle, commitments, dues.
-            query_activity(start?,endInclusive?,directions?,types?,account?,category?,loan?,schedule?,investment?,group?,text?,groupBy?,sort?,offset?,limit?,minimumAmountMinor?,maximumAmountMinor?): transactions and flows, not current balance.
+            query_activity(period?,start?,endInclusive?,directions?,types?,account?,category?,loan?,schedule?,investment?,group?,text?,groupBy?,sort?,offset?,limit?,minimumAmount?,maximumAmount?): transactions and flows, not current balance. Amounts are plain numbers like 500. For this month, last month, this cycle, last 30 days or this year use period=THIS_MONTH|LAST_MONTH|THIS_CYCLE|LAST_30_DAYS|THIS_YEAR; never invent dates. For spending use directions=["ECONOMIC_EXPENSE"]; for a category such as food use category="Food".
             query_loans(query?,asOf?): balances/payments/due. query_credit_cards(query?,asOf?,start?,endInclusive?): balances/activity.
             query_schedules(query?,from?,to?): subscriptions/upcoming. query_investments(query?,asOf?): investment/business position.
             query_groups(query?): shared balances/entries.
-            Money strings are final: copy exactly, never rescale. Dates: YYYY-MM-DD. Enums: uppercase. Supply start and endInclusive together.
+            Money strings are final: copy exactly, never rescale. A missing amount field is zero. Dates: YYYY-MM-DD. Enums: uppercase. Supply start and endInclusive together.
         """.trimIndent()
 
         fun contextJson(state: FinanceState, screen: String, today: LocalDate, pendingSyncCount: Int): String = JSONObject()
@@ -381,6 +399,48 @@ class FinanceAssistantTools(private val repository: FinanceRepository) {
             .put("screen", screen.take(80))
             .put("pendingSyncCount", pendingSyncCount.coerceAtLeast(0))
             .toString()
+    }
+}
+
+/**
+ * A query matches when it contains a name or a name contains it, ignoring case, so
+ * "Payment to Friend" finds the loan with Friend. An ID must match exactly.
+ */
+internal fun nameMatches(query: String?, id: String, vararg names: String): Boolean {
+    if (query == null) return true
+    val needle = query.trim().lowercase()
+    if (needle == id.lowercase()) return true
+    return names.map { it.trim().lowercase() }.filter { it.length >= 2 }.any { it in needle || needle in it }
+}
+
+/** An empty result for a named search is a correctable mistake, not a true "none". */
+private fun <T> List<T>.requireFound(query: String?, kind: String, known: List<String>): List<T> {
+    if (query == null || isNotEmpty()) return this
+    val names = known.distinct().take(12)
+    throw ToolContractException(
+        "NOT_FOUND", "No $kind matches '$query'.",
+        if (names.isEmpty()) "There is no $kind. Give a final answer saying so." else "Retry with one of: ${names.joinToString()}; or omit query to list all.",
+        retryable = names.isNotEmpty()
+    )
+}
+
+internal enum class ActivityPeriod { THIS_MONTH, LAST_MONTH, THIS_CYCLE, LAST_30_DAYS, THIS_YEAR }
+
+/** A named period is worked out by Finance; explicit dates are used only when no period is given. */
+private fun activityRange(args: JSONObject, state: FinanceState, today: LocalDate): Pair<LocalDate, LocalDate>? {
+    val periodName = args.optionalReference("period") ?: return args.optionalRange("start", "endInclusive")
+    if (args.has("start") || args.has("endInclusive")) throw ToolContractException(
+        "CONFLICTING_DATES", "You sent period and dates together.", "Send period alone, or start and endInclusive without period."
+    )
+    val period = ActivityPeriod.entries.firstOrNull { it.name == periodName.uppercase() } ?: throw ToolContractException(
+        "INVALID_ENUM", "period '$periodName' is not valid.", "Use one of: ${ActivityPeriod.entries.joinToString { it.name }}."
+    )
+    return when (period) {
+        ActivityPeriod.THIS_MONTH -> today.withDayOfMonth(1) to today
+        ActivityPeriod.LAST_MONTH -> today.minusMonths(1).withDayOfMonth(1).let { it to it.withDayOfMonth(it.lengthOfMonth()) }
+        ActivityPeriod.THIS_CYCLE -> monthlyCycle(today, state.monthStartDay).start to today
+        ActivityPeriod.LAST_30_DAYS -> today.minusDays(29) to today
+        ActivityPeriod.THIS_YEAR -> today.withDayOfYear(1) to today
     }
 }
 
@@ -396,7 +456,7 @@ internal fun ungroundedFinalAuditRequest(latestUserRequest: String): String = JS
     .put(
         "instruction",
         "Re-read this request and the retained conversation. If it asks about the user's finances, output the appropriate tool_call now. " +
-            "The Finance read tools provide data access, so never claim that access is unavailable. Otherwise repeat a concise final response."
+            "The Finance read tools provide data access, so never claim that access is unavailable. Names of groups, loans, accounts and investments can be looked up with a tool. Otherwise repeat your previous response."
     )
     .toString()
 
@@ -437,13 +497,14 @@ private fun JSONObject.optionalRange(startKey: String, endKey: String): Pair<Loc
     return start to end
 }
 
-private fun JSONObject.optionalNonNegativeLong(key: String): Long? {
+/** An amount in normal units, such as 500 or "12.50", stored as ledger hundredths. */
+private fun JSONObject.optionalAmount(key: String, currencyCode: String): Long? {
     if (!has(key) || isNull(key)) return null
-    val value = runCatching { getLong(key) }.getOrElse {
-        throw ToolContractException("INVALID_ARGUMENT", "$key is not an integer minor-unit amount.", "Send $key as a non-negative integer.")
+    val minor = runCatching { Money.fromMajor(get(key).toString(), CurrencyUnit.ledger(currencyCode)).minor }.getOrElse {
+        throw ToolContractException("INVALID_ARGUMENT", "$key is not an amount with at most 2 decimals.", "Send $key as a plain number such as 500 or 12.50.")
     }
-    if (value < 0) throw ToolContractException("INVALID_ARGUMENT", "$key was negative.", "Send a non-negative integer minor-unit amount.")
-    return value
+    if (minor < 0) throw ToolContractException("INVALID_ARGUMENT", "$key was negative.", "Send a non-negative amount.")
+    return minor
 }
 
 private fun JSONObject.optionalBoundedInt(key: String, default: Int, minimum: Int, maximum: Int): Int {
@@ -464,20 +525,44 @@ private inline fun <reified T : Enum<T>> JSONObject.optionalEnum(key: String, de
     )
 }
 
-private inline fun <reified T : Enum<T>> JSONObject.enumSet(key: String): Set<T> {
-    if (!has(key) || isNull(key)) return emptySet()
-    val array = optJSONArray(key) ?: throw ToolContractException("INVALID_ARGUMENT", "$key is not an array.", "Send $key as a JSON array of enum names.")
-    return (0 until array.length()).map { index ->
-        val value = array.optString(index).uppercase()
+private inline fun <reified T : Enum<T>> JSONObject.enumSet(key: String, ignore: Set<String> = emptySet()): Set<T> =
+    enumWords(key).filterNot { it in ignore }.map { value ->
         enumValues<T>().firstOrNull { it.name == value } ?: throw ToolContractException(
-            "INVALID_ENUM", "$key contains invalid value '${array.optString(index)}'.", "Use only: ${enumValues<T>().joinToString { it.name }}."
+            "INVALID_ENUM", "$key contains invalid value '$value'.", "Use only: ${enumValues<T>().joinToString { it.name }}."
         )
     }.toSet()
+
+/** The upper-case words in [key], which may be one string or an array of strings. */
+private fun JSONObject.enumWords(key: String): List<String> {
+    if (!has(key)) return emptyList()
+    val array = optJSONArray(key) ?: return listOf(optString(key).trim().uppercase())
+    return (0 until array.length()).map { array.optString(it).trim().uppercase() }
 }
 
-private fun MoneyBag.toJson(): JSONArray = JSONArray(amounts().map { amount ->
-    JSONObject().put("value", "${amount.currency.code} ${amount.toMajorString()}")
-})
+/** Plain words small models use for a direction, sent in types or directions. */
+private val DIRECTION_WORDS = mapOf(
+    "EXPENSE" to QueryDirection.ECONOMIC_EXPENSE, "EXPENSES" to QueryDirection.ECONOMIC_EXPENSE,
+    "SPENDING" to QueryDirection.ECONOMIC_EXPENSE, "SPENT" to QueryDirection.ECONOMIC_EXPENSE,
+    "INCOME" to QueryDirection.ECONOMIC_INCOME, "EARNINGS" to QueryDirection.ECONOMIC_INCOME
+)
+
+private fun JSONObject.directionWords(): Set<QueryDirection> =
+    (enumWords("types") + enumWords("directions")).mapNotNull { DIRECTION_WORDS[it] }.toSet()
+
+/** A JSON null is the same as leaving the argument out. */
+private fun JSONObject.withoutNulls(): JSONObject = JSONObject().also { copy ->
+    keys().forEach { key -> if (!isNull(key)) copy.put(key, get(key)) }
+}
+
+/** One money string for a one-currency total, "0.00" for none, or an array of strings. */
+private fun MoneyBag.toJson(): Any {
+    val values = amounts().map { "${it.currency.code} ${it.toMajorString()}" }
+    return when (values.size) {
+        0 -> "0.00"
+        1 -> values.single()
+        else -> JSONArray(values)
+    }
+}
 
 private fun toolMoney(minor: Long, currencyCode: String): String {
     val currency = CurrencyUnit.ledger(currencyCode)
@@ -501,15 +586,23 @@ private fun FinanceQueryResult.toSafeJson(): JSONObject = JSONObject()
     }))
     .put("entries", JSONArray(entries.map(FinanceFact::toSafeJson)))
 
+/** Compact entry: zero amounts, the personal scope and repeated labels are left out to fit a small context. */
 private fun FinanceFact.toSafeJson(): JSONObject = JSONObject()
-    .put("id", id.value).put("date", LocalDate.ofEpochDay(moment.epochDay).toString()).put("timeMinute", moment.minuteOfDay)
-    .put("type", type.name).put("scope", scope.type.name).put("title", title).put("counterparty", merchantOrCounterparty)
-    .put("category", categoryLabel).put("account", accountLabel)
-    .put("gross", toolMoney(grossMinor, currency.code))
-    .put("economicIncome", toolMoney(economicIncomeMinor, currency.code))
-    .put("economicExpense", toolMoney(economicExpenseMinor, currency.code))
-    .put("cashIn", toolMoney(cashInMinor, currency.code)).put("cashOut", toolMoney(cashOutMinor, currency.code))
-    .put("accountDelta", toolMoney(accountDeltaMinor, currency.code))
+    .put("date", LocalDate.ofEpochDay(moment.epochDay).toString()).put("timeMinute", moment.minuteOfDay)
+    .put("type", type.name).put("title", title)
+    .apply {
+        if (scope.type.name != "PERSONAL") put("scope", scope.type.name)
+        if (categoryLabel != title) put("category", categoryLabel)
+        if (accountLabel.isNotBlank()) put("account", accountLabel)
+        if (merchantOrCounterparty.isNotBlank() && !merchantOrCounterparty.startsWith(accountLabel.ifBlank { "\u0000" })) {
+            put("counterparty", merchantOrCounterparty)
+        }
+        put("gross", toolMoney(grossMinor, currency.code))
+        listOf(
+            "economicIncome" to economicIncomeMinor, "economicExpense" to economicExpenseMinor,
+            "cashIn" to cashInMinor, "cashOut" to cashOutMinor, "accountDelta" to accountDeltaMinor
+        ).forEach { (key, minor) -> if (minor != 0L) put(key, toolMoney(minor, currency.code)) }
+    }
 
 private fun upcomingPaymentsJson(state: FinanceState, asOf: LocalDate): JSONArray =
     JSONArray(upcomingPayments(state, asOf).take(50).map { it.toJson(state) })
@@ -527,8 +620,15 @@ internal fun validateAssistantMessage(value: String, maxLength: Int): String {
     return clean
 }
 
-internal fun compactAssistantToolResult(value: String): String {
-    if (value.length <= 20_000) return value
+/**
+ * Largest tool result, in characters, that leaves room in the session for the
+ * system prompt, the answer and the rest of the turn. About 4 characters per token.
+ */
+internal fun assistantToolResultLimit(contextTokens: Int, maxOutputTokens: Int, systemPromptCharacters: Int): Int =
+    (((contextTokens - maxOutputTokens) * 4 - systemPromptCharacters) / 2).coerceIn(2_000, 20_000)
+
+internal fun compactAssistantToolResult(value: String, maxCharacters: Int = 20_000): String {
+    if (value.length <= maxCharacters) return value
     val tool = runCatching { JSONObject(value).optString("tool", "unknown") }.getOrDefault("unknown")
     return assistantToolError(
         tool,
