@@ -42,7 +42,7 @@ internal fun AssistantSettingsCard(
                 Text("Private assistant · prepares entries you approve", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             AssistChip(onClick = {}, enabled = false, label = {
-                Text(if (remoteStatus?.ready == true) "Server ready" else if (runtimeInstalled) "Runtime installed" else "Setup needed")
+                Text(if (remoteStatus?.ready == true) "Server ready" else if (runtimeInstalled) "Nimbus AI installed" else "Setup needed")
             })
         }
         Spacer(Modifier.height(12.dp))
@@ -58,7 +58,7 @@ internal fun AssistantSettingsCard(
         }
         Text(settings.inferenceLocation.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
-        AssistantMetricRow("On device", if (runtimeInstalled) "Runtime installed" else "Runtime not installed")
+        AssistantMetricRow("On device", if (runtimeInstalled) "Nimbus AI installed" else "Nimbus AI not installed")
         AssistantMetricRow(
             "Private server",
             when {
@@ -114,7 +114,7 @@ internal fun AssistantSettingsCard(
         OutlinedButton(onClick = onResetTelemetry, enabled = lifetimeTelemetry.requestCount > 0, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.DeleteOutline, null); Spacer(Modifier.width(8.dp)); Text("Reset usage counters")
         }
-        OutlinedButton(onClick = onOpenRuntime, modifier = Modifier.fillMaxWidth()) { Icon(Icons.AutoMirrored.Filled.Launch, null); Spacer(Modifier.width(8.dp)); Text("Open AI Runtime settings") }
+        OutlinedButton(onClick = onOpenRuntime, modifier = Modifier.fillMaxWidth()) { Icon(Icons.AutoMirrored.Filled.Launch, null); Spacer(Modifier.width(8.dp)); Text("Open Nimbus AI settings") }
         OutlinedButton(onClick = { prompt = FinanceAssistantSettings().systemPrompt; onRestore() }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Restore, null); Spacer(Modifier.width(8.dp)); Text("Restore Finance AI defaults") }
     }
 }

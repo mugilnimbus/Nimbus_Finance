@@ -1,6 +1,6 @@
 # Finance features
 
-This guide covers Venusta Android 1.0.0, optional Nimbus AI Runtime 1.0.0, and Docker server 1.0.0. Finance assistant inference can run on device or through the authenticated private server; all Finance reads and calculations still execute on the phone.
+This guide covers Venusta Android 1.0.0, optional Nimbus AI 1.0.0, and Docker server 1.0.0. Finance assistant inference can run on device or through the authenticated private server; all Finance reads and calculations still execute on the phone.
 
 ## Investments and startups
 
@@ -61,7 +61,7 @@ All current editors provide a full date picker, so entries and loans can be reco
 
 ## Scanning an invoice privately
 
-Tap **Add → Scan an invoice**, then take a photograph or choose an existing image/PDF. PDFs are rendered locally (up to the first three pages) before OCR or local vision. Add an optional note such as “yearly work subscription”; it is bounded local context and cannot replace printed amounts. The progress timeline shows image preparation, OCR or local vision inference, parsing, categorisation, validation, and review readiness. **Enhanced on-device OCR** compares original and contrast-enhanced passes and joins split description/price columns using image positions. **Send image to local vision AI** grants AI Runtime 1.0.0 one-time access to a private image representation through a short explicit session and requires Gemma 4 E2B; failures visibly fall back to OCR. Nothing is sent to the private server or an AI cloud.
+Tap **Add → Scan an invoice**, then take a photograph or choose an existing image/PDF. PDFs are rendered locally (up to the first three pages) before OCR or local vision. Add an optional note such as “yearly work subscription”; it is bounded local context and cannot replace printed amounts. The progress timeline shows image preparation, OCR or local vision inference, parsing, categorisation, validation, and review readiness. **Enhanced on-device OCR** compares original and contrast-enhanced passes and joins split description/price columns using image positions. **Send image to local vision AI** grants Nimbus AI 1.0.0 one-time access to a private image representation through a short explicit session and requires Gemma 4 E2B; failures visibly fall back to OCR. Nothing is sent to the private server or an AI cloud.
 
 The scanner deliberately prefers built-in, custom-budget, previously confirmed and standard income categories. If none reasonably fits, the separate local model may show one concise new-category proposal beside the item. That proposal remains **Other** until the user explicitly taps to accept it; the model never creates categories or writes the ledger itself.
 
@@ -69,7 +69,7 @@ Review merchant, date, optional time, payment method, suggested record type, acc
 
 Saving creates one normal parent transaction in one atomic update. The parent alone changes the selected account and appears once in Activity. Its item allocations sum exactly to the parent, drive category reports/budgets/CSV, and appear when the activity is opened. They never change the balance a second time. The source image/PDF and scan note are attached to that one payment.
 
-Bundled OCR and deterministic matching require no additional app. To improve ambiguous items on a capable phone, install the separate Nimbus AI Runtime APK and download or import a compatible `.litertlm` model there. LiteRT-LM and model storage remain outside Finance; the runtime tries GPU acceleration and retries on CPU. Removing the runtime never removes invoice transactions or disables OCR.
+Bundled OCR and deterministic matching require no additional app. To improve ambiguous items on a capable phone, install the separate Nimbus AI APK and download or import a compatible `.litertlm` model there. LiteRT-LM and model storage remain outside Finance; the runtime tries GPU acceleration and retries on CPU. Removing the runtime never removes invoice transactions or disables OCR.
 
 Tap any Activity row to open its explanation sheet. It starts with **What this means**, a plain-language description of what happened in real life. The amount at the top is explicitly labelled as Cash change, Amount moved, or Your share so it is not mistaken for a different total. The remaining sections answer **What happened**, **What changed on Home**, **Where it appears**, or the equivalent group/loan question. Exact rows then show account cash, Overall, Personal, group balance, report cycle, principal, interest, and amount still owed without requiring the user to understand ledger terminology. Edit and Delete remain available at the bottom. Personal and expense-set entries, shared expenses/income, account transfers, settlements, loans, and loan payments all use the same route. Deleting a shared entry or settlement removes it for authorized members after synchronization.
 

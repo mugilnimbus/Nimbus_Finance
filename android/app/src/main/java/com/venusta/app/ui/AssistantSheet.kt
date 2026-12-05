@@ -158,7 +158,7 @@ fun FinanceAssistantSheet(
             if (!state.inferenceAvailable) {
                 Card(Modifier.fillMaxWidth().padding(12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Install Nimbus AI Runtime or sign in to a private Venusta server.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
+                        Text("Install Nimbus AI or sign in to a private Venusta server.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer)
                         TextButton(onClick = onOpenRuntime) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null); Text(" Open") }
                     }
                 }

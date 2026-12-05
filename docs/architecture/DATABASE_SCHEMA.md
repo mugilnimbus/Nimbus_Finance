@@ -33,7 +33,7 @@ The following source contracts are compiled and unit tested:
 
 Room replaces this row inside one SQLite transaction. Consequently a visible local edit and its pending operation cannot be committed separately. Migration 1→2 adds ciphertext columns and encrypts prior JSON using AES-GCM with a non-exportable Android-Keystore key. The text columns become an `encrypted:v2` marker. The repository removes legacy plaintext preferences only after the encrypted row is durable. Decrypt/decode failure locks mutation and preserves the unreadable row for recovery.
 
-Android 3.6 keeps invoice scanning inside the existing encrypted snapshot and scoped JSON entity store. OCR/model candidates are transient. Confirmation creates one ordinary parent `Transaction` with embedded `lineItems`, and one `PendingOperation`, atomically. Backup aggregate schema 2 normalizes additive time/payment/item fields while Room physical schema remains 2. `.litertlm` bytes remain only under AI Runtime private storage and never enter Finance Room, backup, sync, server, or source control.
+Android 3.6 keeps invoice scanning inside the existing encrypted snapshot and scoped JSON entity store. OCR/model candidates are transient. Confirmation creates one ordinary parent `Transaction` with embedded `lineItems`, and one `PendingOperation`, atomically. Backup aggregate schema 2 normalizes additive time/payment/item fields while Room physical schema remains 2. `.litertlm` bytes remain only under Nimbus AI private storage and never enter Finance Room, backup, sync, server, or source control.
 
 ## PostgreSQL identity and sessions
 

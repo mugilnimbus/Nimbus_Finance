@@ -132,7 +132,7 @@ Valuations are dated measurements, not journaled cash. Realised sales, distribut
 
 ## 5. Attachments and large objects
 
-Attachment bytes must leave finance JSON before the normalized storage cutover; the read-only assistant never receives attachment bodies.
+Attachment bytes must leave finance JSON before the normalized storage cutover; the assistant never receives attachment bodies.
 
 `attachments` stores metadata: immutable ID, owning entity type/ID, scope, file name, MIME type, byte count, SHA-256 digest, encryption version, storage key, and lifecycle fields. Local bytes live in app-private encrypted files; server bytes live in private object/file storage encrypted at rest. Authorization is derived from the owning entity and rechecked on every fetch.
 
@@ -279,7 +279,7 @@ The migration is not complete until all are true:
 - attachment loss, tamper, oversized input, and cleanup cases pass;
 - supported upgrade paths work from real prior Room/server versions;
 - physical-device offline, process-death, low-storage, performance, and thermal checks pass;
-- read-only assistant queries produce the same deterministic facts as equivalent UI/report queries.
+- assistant read queries produce the same deterministic facts as equivalent UI/report queries.
 
 ## 11. Explicitly deferred decisions
 

@@ -1,6 +1,6 @@
 # Security, privacy, recovery, and supply-chain baseline
 
-Status: **reviewed for Android 1.0.0, AI Runtime 1.0.0, and server 1.0.0**
+Status: **reviewed for Android 1.0.0, Nimbus AI 1.0.0, and server 1.0.0**
 
 Private-server inference is opt-in. The authenticated Ktor gateway enforces account/session ownership, rate and size bounds, rejects server tools, and retains prompts/history only in bounded process memory. Its CUDA llama.cpp container has no host port, PostgreSQL network, credentials, or writeable local-model mount. Selecting this path necessarily sends the bounded conversation and structured Finance tool results to the owner's computer over private HTTPS. The phone reports readiness and token/context usage without exposing model, engine, device or hardware metadata.
 
@@ -12,7 +12,7 @@ This document distinguishes implemented controls from cutovers and device checks
 |---|---|
 | Finance data on phone | Room snapshot/outbox encrypted with an Android-Keystore AES-GCM key; unreadable state locks instead of resetting; Android automatic backup excludes ledger/session files |
 | Portable phone recovery | `.venustabackup` version 3 uses PBKDF2-HMAC-SHA256 with 600,000 iterations, a 32-byte salt, AES-GCM, authenticated header data, and a 12-character/three-character-class creation policy; restore authenticates supported V2/V3 formats, while exports use the Venusta V3 header |
-| Finance ↔ AI Runtime | Explicit signature-protected Binder service; caller/session isolation; bounded retained sessions; Gemma 4 E2B identity pinned by Finance; Finance database, credentials, Settings, writes, raw notes, and attachments are not chat tools |
+| Finance ↔ Nimbus AI | Explicit signature-protected Binder service; caller/session isolation; bounded retained sessions; Gemma 4 E2B identity pinned by Finance; Finance database, credentials, Settings, writes, raw notes, and attachments are not chat tools |
 | Phone ↔ server | Release builds accept HTTPS origins only; debug HTTP is limited to localhost, emulator loopback, and `10.0.2.2`; access tokens are short-lived and refresh tokens rotate |
 | API authorization | Personal scope is rewritten to the authenticated user; group scope requires active membership; UUID operations are idempotent; stale base versions conflict instead of silently overwriting |
 | Abuse resistance | Separate fixed-window limits cover authentication IP/identity, public username lookup, administrator routes, invite redemption, account deletion, and authenticated sync sessions; sensitive limiter keys are hashed and `429` includes `Retry-After` |

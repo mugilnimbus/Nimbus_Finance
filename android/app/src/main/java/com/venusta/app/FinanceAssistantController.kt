@@ -301,7 +301,7 @@ class FinanceAssistantController(
     }
 
     /**
-     * Reads an invoice photo with the same pipeline as Scan invoice. When the AI Runtime is installed,
+     * Reads an invoice photo with the same pipeline as Scan invoice. When Nimbus AI is installed,
      * the vision model and OCR read it independently and their totals are compared.
      */
     fun scanPhoto(uri: Uri, financeState: FinanceState, mode: InvoiceScanMode) {
@@ -390,7 +390,7 @@ class FinanceAssistantController(
         )
         val opened = when (settings.inferenceLocation) {
             FinanceAssistantInferenceLocation.ON_DEVICE -> {
-                require(runtime.isInstalled()) { "Install or open Nimbus AI Runtime to use on-device inference" }
+                require(runtime.isInstalled()) { "Install or open Nimbus AI to use on-device inference" }
                 trace("Session", "Opening retained on-device Gemma 4 E2B session")
                 runtime.openSession(config)
             }
@@ -425,7 +425,7 @@ class FinanceAssistantController(
                     }
                     require(runtime.isInstalled()) {
                         remoteAttempt?.exceptionOrNull()?.message
-                            ?: "Install Nimbus AI Runtime or sign in to a private Venusta server"
+                            ?: "Install Nimbus AI or sign in to a private Venusta server"
                     }
                     trace("Session", "Opening retained on-device Gemma 4 E2B session")
                     runtime.openSession(config)

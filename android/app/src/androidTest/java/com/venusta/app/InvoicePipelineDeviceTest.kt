@@ -59,7 +59,7 @@ class InvoicePipelineDeviceTest {
     @Test
     fun financeAndRuntimeExchangeAnInvoiceImageWithSessionProtocolThree() = runBlocking {
         val client = AiRuntimeClient(context)
-        assumeTrue("AI Runtime must be installed for the device bridge test", client.isInstalled())
+        assumeTrue("Nimbus AI must be installed for the device bridge test", client.isInstalled())
         val image = copyFixture("invoices/venusta-test-market-receipt.png", File(context.cacheDir, "invoice_ai/bridge-fixture.png"))
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", image)
 

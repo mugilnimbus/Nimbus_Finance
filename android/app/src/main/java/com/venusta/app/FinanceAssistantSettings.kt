@@ -15,7 +15,7 @@ enum class FinanceAssistantInferenceLocation(val label: String, val description:
         "Automatic",
         "Prefer your private server when it is ready, otherwise start a new on-device session. A running session never changes backend."
     ),
-    ON_DEVICE("On device", "Run Gemma in Nimbus AI Runtime on this phone."),
+    ON_DEVICE("On device", "Run Gemma in Nimbus AI on this phone."),
     PRIVATE_SERVER("Private server", "Stream through your signed-in Venusta server over its existing private connection.")
 }
 

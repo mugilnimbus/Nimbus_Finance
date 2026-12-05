@@ -20,7 +20,7 @@ if ([string]::IsNullOrWhiteSpace($env:ANDROID_HOME) -and
 if ([string]::IsNullOrWhiteSpace($env:NIMBUS_CONTRACT_REPOSITORY)) {
     $contractPom = Join-Path (Split-Path (Split-Path $projectRoot -Parent) -Parent) ".packages\com\venusta\mobile\nimbus-ai-contract\1.0.0\nimbus-ai-contract-1.0.0.pom"
     if (-not (Test-Path -LiteralPath $contractPom)) {
-        throw "Nimbus AI contract 1.0.0 is not published. Build the sibling Nimbus_Mobile_AI_Runtime project first."
+        throw "Nimbus AI contract 1.0.0 is not published. Build the sibling Nimbus AI project (Nimbus_Mobile_AI_Runtime) first."
     }
 }
 

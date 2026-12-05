@@ -1,6 +1,6 @@
 # Self-hosting the Venusta server
 
-Run your own server for Venusta synchronization, shared groups and optional AI assistance. Download the Android apps from the [latest release](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest).
+Run your own server for Venusta synchronization, shared groups and optional AI assistance. Install the Android app as the [README](../README.md#install-the-app) describes.
 
 Clone the repository and build the server on your computer using the steps below. Your database, credentials, models and backups remain local.
 
@@ -8,7 +8,7 @@ Clone the repository and build the server on your computer using the steps below
 
 ![Venusta system](images/architecture.svg)
 
-Venusta owns the phone ledger and financial calculations. The optional AI Runtime app runs models on the phone without this server. For server use, the phone connects through Tailscale HTTPS to the Finance API. PostgreSQL stores synchronized records, a backup service creates encrypted copies, and the owner dashboard controls optional server AI.
+Venusta owns the phone ledger and financial calculations. The optional Nimbus AI app runs models on the phone without this server. For server use, the phone connects through Tailscale HTTPS to the Finance API. PostgreSQL stores synchronized records, a backup service creates encrypted copies, and the owner dashboard controls optional server AI.
 
 The backend uses Kotlin/JVM, Java 17 and Ktor/Netty. Gradle builds the server; Docker runs the API, PostgreSQL, backups, Tailscale and optional inference. The database and inference engine have no public host ports.
 
@@ -50,8 +50,8 @@ Keep the computer powered on, awake and connected to the internet while using ph
 In a terminal, go to a folder where you want to keep the server, then run:
 
 ```bash
-git clone https://github.com/mugilnimbus/Nimbus_Finance.git
-cd Nimbus_Finance/server
+git clone https://github.com/mugilnimbus/Venusta.git
+cd Venusta/server
 ```
 
 The folder holds `docker-compose.yml`, `gradlew`, `server` and `scripts`. Run the following commands from this `server` folder.
@@ -120,8 +120,8 @@ For someone else's phone/account, invite them using Tailscale's access controls 
 
 ## 6. Install Finance and create an account
 
-1. Download the [Venusta APK and its checksum](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest). The [README](../README.md#install-the-app) explains installation.
-2. On the computer dashboard, open **Create an enrollment QR**, choose an expiry and click **Create invitation**.
+1. Install Venusta on the phone. The [README](../README.md#install-the-app) has the build and install commands.
+2. On the computer dashboard, open **Create an enrollment QR**, choose an expiry and click **Create invitation**. The dashboard makes invitations only for the private HTTPS address from step 4.
 3. On the phone, keep Tailscale connected. Open Finance → settings gear → **Sync & backup**.
 4. Choose **Scan Venusta QR** and scan the invitation. Alternatively choose **Create account**, enter the **Server address** and **Registration invite code**.
 5. Choose a **Username**, enter your **Name** and a **Password** of at least 12 characters, then tap **Create**.
@@ -129,6 +129,20 @@ For someone else's phone/account, invite them using Tailscale's access controls 
 7. For another phone belonging to you, connect Tailscale there and sign into the same Venusta account.
 
 Use a separate one-use registration invitation for each new user. A Venusta registration invitation is not a Tailscale auth key and is not the server admin key.
+
+**Checkpoint:** **Settings → Sync & backup** shows your name and **Up to date**.
+
+## 6a. Share expenses in a group
+
+Both people need their own Venusta account on the same server.
+
+1. Open **Groups → Create group**, enter a name and tap **Create**.
+2. Open the group and tap **Invite**. It shows a one-use QR and **Copy code**.
+3. On the friend's phone, open **Groups → Scan invite** and scan the QR. Alternatively, open **Settings → Sync & backup → Join group** and enter the code.
+4. Either person taps **Add entry** in the group. **Paid by** starts as the person who adds it.
+5. **Who owes whom** shows each balance. Tap **Settle** to record a repayment.
+
+**Checkpoint:** both phones show the same entries and balances within a minute.
 
 ## 7. Optional server AI
 
@@ -152,7 +166,7 @@ uv run scripts/venusta.py add-model /path/to/model.gguf
 5. On the signed-in phone, open **Settings → Advanced options → AI assistant → Private server**.
 6. Tap **Test private inference** and wait for **Ready**. Ask a simple balance question and compare it with Home.
 
-No model file is bundled in Git. You do not need the separate AI Runtime app for this server path. Alternatively, install Runtime for on-device AI and skip server inference entirely.
+No model file is bundled in Git. You do not need the separate Nimbus AI app for this server path. Alternatively, install Nimbus AI for on-device AI and skip server inference entirely.
 
 ## Everyday commands
 
@@ -212,6 +226,7 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 | Valid access token required | Sign into Venusta; do not substitute the admin key. |
 | Model unavailable | GPU support, inference enabled, completed download and a selected model. Opening the assistant starts loading the selected model; wait until it loads. |
 | Sync error | Review server/app status and preserve records; do not clear data as a workaround. |
+| A change from another phone does not appear | An open app pulls every minute and when it returns to the screen. Tap **Settings → Sync & backup → Sync now** to pull at once. |
 
 ## Local development
 

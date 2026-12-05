@@ -1,6 +1,6 @@
 # Implemented architecture diagrams
 
-Status: **Android 1.0.0 / AI Runtime 1.0.0 / server 1.0.0**
+Status: **Android 1.0.0 / Nimbus AI 1.0.0 / server 1.0.0**
 
 ## Entry drafts and protected forms
 
@@ -472,7 +472,7 @@ flowchart TD
     Mode --> OCR["Original + high-contrast\nML Kit OCR passes"]
     OCR --> Rows["Rebuild rows from bounding boxes\nleft-to-right within vertical overlap"]
     Rows --> Score["Receipt-quality score\nselect stronger text"]
-    Mode --> Vision["One-time image URI grant\nto Runtime 4.0"]
+    Mode --> Vision["One-time image URI grant\nto Nimbus AI 4.0"]
     Vision -->|"vision unavailable"| OCR
     Vision --> Transcript["Temporary local vision\ntranscription"]
     Score --> Parser["Deterministic parser\nmerchant, date, total, items"]
@@ -481,7 +481,7 @@ flowchart TD
     State --> History["Bounded previous choices"]
     Parser --> Rules["Safe category matcher"]
     Catalogue --> Rules
-    Runtime{"Separate AI Runtime\ninstalled + model ready?"}
+    Runtime{"Separate Nimbus AI\ninstalled + model ready?"}
     Rules --> Runtime
     Catalogue --> Prompt["Bounded document + category + user-context prompt"]
     History --> Prompt
@@ -496,10 +496,10 @@ flowchart TD
     Atomic --> Activity["Home, Activity, budgets, reports"]
     Atomic --> Sync["Normal owner-only sync when online"]
     Timeline["Visible preparation → read → parse → category → validate timeline"] -.-> Image
-    Model -. "model bytes never sync or back up" .-> Local["AI Runtime private storage"]
+    Model -. "model bytes never sync or back up" .-> Local["Nimbus AI private storage"]
 ```
 
-## 22. Nimbus AI Runtime 1.0.0
+## 22. Nimbus AI 1.0.0
 
 ```mermaid
 flowchart TB
@@ -589,7 +589,7 @@ The detailed component, sequence, data-exposure, token-transparency, and invoice
 flowchart LR
     Phone["Venusta phone"] --> Mode{"Automatic / On device / Private server"}
     Mode -->|"On device"| Binder["Signature Binder protocol 3"]
-    Binder --> Runtime["Nimbus AI Runtime\nGemma 4 E2B .litertlm"]
+    Binder --> Runtime["Nimbus AI\nGemma 4 E2B .litertlm"]
     Mode -->|"Private server"| Tail["Tailscale private HTTPS"]
     Tail --> API["Authenticated Ktor\n/v1/responses SSE"]
     API --> Registry["Owner-isolated retained session\nbounded memory + usage"]
@@ -632,7 +632,7 @@ flowchart TB
     Query --> Totals["Full-match totals\nseparate by currency"]
     Query --> Evidence["Journal or domain-record evidence IDs"]
     Query --> UI["Home Activity Reports exports"]
-    Query --> AI["Read-only assistant tools"]
+    Query --> AI["Assistant read tools"]
 ```
 
 ## 28. Defence-in-depth trust boundaries
@@ -648,7 +648,7 @@ flowchart LR
     Rate --> API["Ktor API\nnon-root + read-only"]
     API --> DB[("Private PostgreSQL 17.11\nno published port")]
     API --> Audit["Redacted health/log identity"]
-    Runtime["Signature-protected AI Runtime"] -. "no DB, Settings, credentials, or writes" .-> Repo
+    Runtime["Signature-protected Nimbus AI"] -. "no DB, Settings, credentials, or writes" .-> Repo
     Temp["Allowlisted temporary caches\n15-minute cleanup"] --> UI
 ```
 
@@ -686,7 +686,7 @@ flowchart LR
     Source["Source change"] --> Tests["Unit + protocol tests"]
     Tests --> Lint["Android lint"]
     Lint --> Verify["Strict dependency checksums\n+ dependency locks"]
-    Verify --> Version["Finance + Runtime APKs\nversion and checksums"]
+    Verify --> Version["Finance + Nimbus AI APKs\nversion and checksums"]
     Version --> Share["Public hub tracked dist directory"]
     Share --> Owner["Owner tests and selects files"]
     Owner --> Upload["Owner commits APKs and checksums to hub"]

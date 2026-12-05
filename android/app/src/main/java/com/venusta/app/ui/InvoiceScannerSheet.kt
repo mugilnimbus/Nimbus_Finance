@@ -251,9 +251,9 @@ private fun ColumnScope.InvoiceSourceChooser(
                     Text("Processed only on this phone", fontWeight = FontWeight.Bold)
                     Text(
                         if (scanMode == InvoiceScanMode.LOCAL_VISION_AI && modelAvailable) "Your active local vision model reads this image, then Venusta validates every item and category before review."
-                        else if (scanMode == InvoiceScanMode.LOCAL_VISION_AI) "Direct vision is selected, but AI Runtime is not installed. Change the reading method in Settings or install Runtime 2.1."
-                        else if (modelAvailable) "Two OCR passes read the invoice; the separate AI Runtime prefers existing categories and may show one review-only proposal."
-                        else "Bundled OCR and safe matching are ready. The optional Nimbus AI Runtime can be installed separately.",
+                        else if (scanMode == InvoiceScanMode.LOCAL_VISION_AI) "Direct vision is selected, but Nimbus AI is not installed. Change the reading method in Settings or install Nimbus AI 2.1."
+                        else if (modelAvailable) "Two OCR passes read the invoice; the separate Nimbus AI app prefers existing categories and may show one review-only proposal."
+                        else "Bundled OCR and safe matching are ready. The optional Nimbus AI can be installed separately.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

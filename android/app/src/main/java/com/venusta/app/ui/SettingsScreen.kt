@@ -71,7 +71,7 @@ private enum class SettingsPage(val title: String, val subtitle: String) {
     CYCLE_REMINDERS("Cycle & reminders", "Monthly boundaries and payment alerts"),
     SYNC_BACKUP("Sync & backup", "Private cloud connection and portable copies"),
     PRIVACY_SECURITY("Privacy & security", "App lock, screen protection, and local storage"),
-    ADVANCED("Advanced options", "AI assistant, invoice intelligence, and Runtime controls"),
+    ADVANCED("Advanced options", "AI assistant, invoice intelligence, and Nimbus AI controls"),
     ABOUT("About", "Build information and local reset")
 }
 
@@ -470,7 +470,7 @@ fun SettingsScreen(
                 onResetTelemetry = viewModel::resetAssistantTelemetry,
                 onOpenRuntime = {
                     aiRuntimeInstalled = aiRuntime.isInstalled()
-                    if (!aiRuntime.openRuntime()) message = "Install the Nimbus AI Runtime APK first."
+                    if (!aiRuntime.openRuntime()) message = "Install the Nimbus AI APK first."
                 }
             )
         }
@@ -492,7 +492,7 @@ fun SettingsScreen(
                             Column {
                                 Text(option.label, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    if (option == InvoiceScanMode.ENHANCED_OCR) "Fast multi-pass OCR, then optional text categorisation. Works without the Runtime app."
+                                    if (option == InvoiceScanMode.ENHANCED_OCR) "Fast multi-pass OCR, then optional text categorisation. Works without the Nimbus AI app."
                                     else "A compatible vision model reads the image directly. It remains on this phone and falls back to OCR if unavailable.",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -505,9 +505,9 @@ fun SettingsScreen(
                     Icon(if (aiRuntimeInstalled) Icons.Default.CheckCircle else Icons.Default.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (aiRuntimeInstalled) "Nimbus AI Runtime installed" else "Safe invoice scanner ready", fontWeight = FontWeight.Bold)
+                        Text(if (aiRuntimeInstalled) "Nimbus AI installed" else "Safe invoice scanner ready", fontWeight = FontWeight.Bold)
                         Text(
-                            if (aiRuntimeInstalled) "Models and inference are managed in the separate Runtime app."
+                            if (aiRuntimeInstalled) "Models and inference are managed in the separate Nimbus AI app."
                             else "Enhanced OCR and existing-category rules work without any model app.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -523,17 +523,17 @@ fun SettingsScreen(
                 Button(
                     onClick = {
                         aiRuntimeInstalled = aiRuntime.isInstalled()
-                        if (!aiRuntime.openRuntime()) message = "Install the Nimbus AI Runtime APK first. Invoice OCR and safe matching still work without it."
+                        if (!aiRuntime.openRuntime()) message = "Install the Nimbus AI APK first. Invoice OCR and safe matching still work without it."
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(if (aiRuntimeInstalled) Icons.AutoMirrored.Filled.Launch else Icons.Default.Info, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (aiRuntimeInstalled) "Open AI Runtime" else "About AI Runtime")
+                    Text(if (aiRuntimeInstalled) "Open Nimbus AI" else "About Nimbus AI")
                 }
                 Text(
-                    if (state.invoiceScanMode == InvoiceScanMode.LOCAL_VISION_AI) "Venusta grants one-time read access to the selected invoice image. The Runtime receives no ledger access and cannot save transactions."
-                    else "Venusta sends only recognised item text for optional categorisation. The Runtime receives no image or ledger access.",
+                    if (state.invoiceScanMode == InvoiceScanMode.LOCAL_VISION_AI) "Venusta grants one-time read access to the selected invoice image. Nimbus AI receives no ledger access and cannot save transactions."
+                    else "Venusta sends only recognised item text for optional categorisation. Nimbus AI receives no image or ledger access.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

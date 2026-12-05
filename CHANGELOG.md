@@ -24,10 +24,17 @@ Each version lists what was added, changed, fixed and removed.
 - A ring in the chat header shows how full the model's context is; tap it for the session telemetry. Settings can hide it.
 - The Venusta logo on the Home header, and a one-colour notification icon.
 - Save an encrypted backup straight to the phone's storage with **Save to phone**, or share it to OneDrive, Google Drive or another app.
+- `scripts/check.py` runs every check: Android unit tests, lint and APK, server tests and jar, documentation links.
+- `docs/ARCHITECTURE.md` (main parts, runtime, test strategy) and `docs/API.md` (every server operation and who may call it).
+- The self-hosting guide shows how to share expenses in a group.
 - `server/scripts/venusta.py` sets up and runs the server on Windows and Linux: `setup`, `status`, `address`, `dashboard`, `add-model`, `backup`, `copy-backup`, `restore-drill`. It builds the server in a JDK 17 container when the computer has no JDK 17.
 
 ### Changed
 
+- The GitHub repository is `mugilnimbus/Venusta`. Old `Nimbus_Finance` links and clone addresses lead to it.
+- The on-device AI app is named Nimbus AI everywhere in Venusta. Its Android ID and contract package do not change.
+- The README installs the app from source, with every command, and lists what to know before use.
+- Decisions are architecture decision records in `docs/adr/`. Requirements are numbered in `docs/REQUIREMENTS.md`.
 - The Android app ID is `com.venusta.app`, so Venusta installs as a new app. Move data with an encrypted backup: older `.nimbusbackup` files still restore.
 - New backups are `.venustabackup` files.
 - Server, Docker and setting names use Venusta. An existing server starts with a new, empty database volume; restore it from a backup.

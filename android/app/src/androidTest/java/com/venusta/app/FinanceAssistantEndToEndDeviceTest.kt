@@ -26,7 +26,7 @@ class FinanceAssistantEndToEndDeviceTest {
         val conversationId = UUID.randomUUID().toString()
         store.openConversation(conversationId, "Read-only device acceptance", System.currentTimeMillis())
         val runtime = AiRuntimeClient(context)
-        assertTrue("AI Runtime must be installed", runtime.isInstalled())
+        assertTrue("Nimbus AI must be installed", runtime.isInstalled())
         val session = runtime.openSession(
             AiRuntimeSessionConfig(
                 clientName = "Venusta read-only acceptance",
@@ -67,7 +67,7 @@ class FinanceAssistantEndToEndDeviceTest {
         val tools = FinanceAssistantTools(repository)
         val conversationId = UUID.randomUUID().toString()
         val runtime = AiRuntimeClient(context)
-        assertTrue("AI Runtime must be installed", runtime.isInstalled())
+        assertTrue("Nimbus AI must be installed", runtime.isInstalled())
         val session = runtime.openSession(
             AiRuntimeSessionConfig(
                 clientName = "Venusta screenshot regression",

@@ -166,11 +166,11 @@ class AiRuntimeClient(private val context: Context) : InvoiceAiGateway {
                 override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                     val service = IInferenceService.Stub.asInterface(binder)
                     val status = runCatching { JSONObject(service.statusJson) }.getOrElse {
-                        finish(Result.failure(IllegalStateException("AI Runtime did not provide readable connection status")))
+                        finish(Result.failure(IllegalStateException("Nimbus AI did not provide readable connection status")))
                         return
                     }
                     if (status.optInt(InferenceProtocol.FIELD_PROTOCOL_VERSION) != InferenceProtocol.VERSION) {
-                        finish(Result.failure(IllegalStateException("Update Nimbus AI Runtime to the matching version")))
+                        finish(Result.failure(IllegalStateException("Update Nimbus AI to the matching version")))
                         return
                     }
                     val request = JSONObject()
@@ -194,13 +194,13 @@ class AiRuntimeClient(private val context: Context) : InvoiceAiGateway {
                     runCatching {
                         val response = JSONObject(service.openSession(request))
                         require(response.optInt(InferenceProtocol.FIELD_PROTOCOL_VERSION) == InferenceProtocol.VERSION) {
-                            "AI Runtime uses an incompatible connection format"
+                            "Nimbus AI uses an incompatible connection format"
                         }
                         response.optString(InferenceProtocol.FIELD_ERROR_CODE).takeIf { it.isNotBlank() }?.let { code ->
                             error("$code: ${response.optString(InferenceProtocol.FIELD_ERROR_MESSAGE)}")
                         }
                         require(response.optString(InferenceProtocol.FIELD_SESSION_ID) == config.sessionId) {
-                            "AI Runtime opened a different session"
+                            "Nimbus AI opened a different session"
                         }
                         AiRuntimeSession(context, service, connection, config.sessionId).also {
                             openedSession = it
@@ -220,7 +220,7 @@ class AiRuntimeClient(private val context: Context) : InvoiceAiGateway {
             val bound = runCatching {
                 context.bindService(intent, connection, Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT)
             }.getOrElse { finish(Result.failure(it)); false }
-            if (!bound) finish(Result.failure(IllegalStateException("Nimbus AI Runtime is not installed or not authorized")))
+            if (!bound) finish(Result.failure(IllegalStateException("Nimbus AI is not installed or not authorized")))
             continuation.invokeOnCancellation {
                 if (finished.compareAndSet(false, true)) {
                     runCatching { context.unbindService(connection) }
@@ -377,10 +377,10 @@ class OnDeviceInvoiceScanner(
         fun progress(stage: InvoiceScanStage, detail: String) = onProgress(InvoiceScanProgress(stage, detail, completed.toSet(), fallback))
         progress(InvoiceScanStage.PREPARING, "Checking orientation, size, and local access")
         val rawText = if (mode == InvoiceScanMode.LOCAL_VISION_AI) {
-            require(runtime.isInstalled()) { "Install Nimbus AI Runtime and activate a vision model, or select Enhanced OCR in Settings." }
+            require(runtime.isInstalled()) { "Install Nimbus AI and activate a vision model, or select Enhanced OCR in Settings." }
             val shared = prepareRuntimeImage(uri)
             completed += InvoiceScanStage.PREPARING
-            progress(InvoiceScanStage.CONNECTING_AI, "Opening the private app-to-app Runtime connection")
+            progress(InvoiceScanStage.CONNECTING_AI, "Opening the private connection to Nimbus AI")
             completed += InvoiceScanStage.CONNECTING_AI
             progress(InvoiceScanStage.AI_READING, "The active vision model is transcribing the receipt")
             try {
