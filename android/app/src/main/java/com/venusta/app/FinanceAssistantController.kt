@@ -30,8 +30,14 @@ data class AssistantUiMessage(
     val id: String,
     val role: AssistantMessageRole,
     val text: String,
-    val authoritative: Boolean = false
+    val authoritative: Boolean = false,
+    /** The record this message saved, so the chat can open it for editing. Kept only for this app run. */
+    val saved: SavedRecordRef? = null
 )
+
+enum class SavedRecordKind { TRANSACTION, LOAN }
+
+data class SavedRecordRef(val kind: SavedRecordKind, val id: String)
 
 data class AssistantUiState(
     val conversationId: String = "",
@@ -107,6 +113,9 @@ class FinanceAssistantController(
     )
     val state: StateFlow<AssistantUiState> = _state.asStateFlow()
     private var inferenceSession: AiInferenceSession? = null
+    // The ledger overview already in the current session, so it is sent again only when it changes.
+    private var overviewSession: AiInferenceSession? = null
+    private var overviewSent: String? = null
     private var activeJob: Job? = null
 
     init {
@@ -215,14 +224,18 @@ class FinanceAssistantController(
     }
 
     /** The ViewModel saves the draft through the normal Finance checks, then reports here. */
-    fun entrySaved(draft: AssistantEntryDraft, saved: Boolean, detail: String = "") {
+    fun entrySaved(draft: AssistantEntryDraft, saved: Boolean, detail: String = "", record: SavedRecordRef? = null, currencyCode: String = "") {
         if (_state.value.entryDraft?.id != draft.id) return
         _state.value = _state.value.copy(entryDraft = if (saved) null else draft)
         scope.launch {
             addAssistantMessage(
-                if (saved) "Saved to your ledger." + detail.let { if (it.isBlank()) "" else " $it" }
-                else "Venusta could not save this entry. ${detail.ifBlank { "Open Review to correct it." }}",
-                authoritative = saved
+                when {
+                    saved && record != null -> savedSummary(draft) { money(it, currencyCode) } + detail.let { if (it.isBlank()) "" else " $it" }
+                    saved -> "Saved to your ledger." + detail.let { if (it.isBlank()) "" else " $it" }
+                    else -> "Venusta could not save this entry. ${detail.ifBlank { "Open Review to correct it." }}"
+                },
+                authoritative = saved,
+                saved = record
             )
         }
     }
@@ -311,12 +324,14 @@ class FinanceAssistantController(
         _state.value = _state.value.copy(conversationId = id)
     }
 
-    private suspend fun ensureInferenceSession(): AiInferenceSession {
+    private suspend fun ensureInferenceSession(overview: String? = null): AiInferenceSession {
         inferenceSession?.let { return it }
         val settings = _state.value.settings
+        // The overview is background for the whole session, so user turns stay short requests.
+        val background = overview?.let { "\nLedger overview (background facts, not a request):\n$it" }.orEmpty()
         val config = AiRuntimeSessionConfig(
             clientName = "Venusta assistant",
-            systemPrompt = settings.systemPrompt + "\nResponse style: " + settings.responseStyle.instruction,
+            systemPrompt = settings.systemPrompt + "\nResponse style: " + settings.responseStyle.instruction + background,
             modelId = "gemma-4-e2b-it",
             capabilities = setOf("TEXT"),
             enableMtp = settings.enableMtp,
@@ -373,15 +388,31 @@ class FinanceAssistantController(
                 }
             }
         }
-        return opened.also { inferenceSession = it }
+        return opened.also {
+            inferenceSession = it
+            if (overview != null) {
+                overviewSession = it
+                overviewSent = overview
+                trace("Context", "Gave the session a ledger overview: accounts, balances, loans, investments and categories")
+            }
+        }
     }
 
     private suspend fun runToolLoop(userText: String, screen: String, financeState: FinanceState) {
-        val session = ensureInferenceSession()
+        val overview = FinanceAssistantTools.ledgerOverview(financeState, LocalDate.now())
+        val session = ensureInferenceSession(overview)
+        // Within a session, only a changed ledger is sent again, as a short update.
+        val sendUpdate = overviewSession !== session || overviewSent != overview
         val request = JSONObject()
             .put("session_context", JSONObject(FinanceAssistantTools.contextJson(financeState, screen, LocalDate.now(), repository.syncState.value.pending.size)))
+            .apply { if (sendUpdate) put("ledger_update", overview) }
             .put("user_message", userText)
             .toString()
+        if (sendUpdate) {
+            overviewSession = session
+            overviewSent = overview
+            trace("Context", "The ledger changed; sent the new overview")
+        }
         trace("Model", "Understanding the request on the ${screen.lowercase()} screen")
         var response = session.sendUserMessageDetailed(request) { delta ->
             _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
@@ -396,7 +427,7 @@ class FinanceAssistantController(
         repeat(_state.value.settings.maxToolCalls) {
             val parsed = runCatching { AssistantDirectiveParser.parse(raw) }
             if (parsed.isFailure) {
-                trace("Protocol", "The model response needed a bounded JSON repair")
+                trace("Protocol", "The model response needed a bounded JSON repair: " + raw.replace('\n', ' ').take(160))
                 response = session.sendUserMessageDetailed(directiveRepairRequest(parsed.exceptionOrNull())) { delta ->
                     _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
                 }
@@ -433,6 +464,8 @@ class FinanceAssistantController(
                         raw = response.text
                         return@repeat
                     }
+                    // Every tool-free answer is checked once, even when its numbers appear in the overview:
+                    // the model may describe an entry it never prepared.
                     if (!usedFinanceData && !auditedUngroundedFinal) {
                         auditedUngroundedFinal = true
                         trace("Grounding", "Gemma produced a tool-free final; checking it in the same retained session")
@@ -508,10 +541,10 @@ class FinanceAssistantController(
         error("The assistant exceeded the safe tool-call limit")
     }
 
-    private suspend fun addAssistantMessage(text: String, authoritative: Boolean) {
+    private suspend fun addAssistantMessage(text: String, authoritative: Boolean, saved: SavedRecordRef? = null) {
         val clean = text.trim().take(4_000)
         if (clean.isBlank()) return
-        val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.ASSISTANT, clean, authoritative)
+        val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.ASSISTANT, clean, authoritative, saved)
         _state.value = _state.value.copy(messages = _state.value.messages + message)
         withContext(Dispatchers.IO) {
             store.saveMessage(message.id, _state.value.conversationId, "ASSISTANT", clean, if (authoritative) "AUTHORITATIVE" else "DELIVERED", null, System.currentTimeMillis())

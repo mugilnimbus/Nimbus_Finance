@@ -85,9 +85,10 @@ fun GlassDock(
                 .padding(bottom = 14.dp)
                 .fillMaxWidth()
                 .height(60.dp)
+                .aiGlow(30.dp)
                 .clip(shape)
-                .backdropBlur(backdrop, 24.dp, accents.glassStrong, accents.glassStrong.copy(alpha = .94f).compositeOver(accents.background))
-                .border(BorderStroke(1.dp, accents.glassEdge), shape)
+                .backdropBlur(backdrop, 24.dp, accents.glassStrong.copy(alpha = accents.glassStrong.alpha * .8f), accents.glassStrong.copy(alpha = .94f).compositeOver(accents.background))
+                .aiEdge(shape)
                 .pointerInput(current) {
                     var drag = Offset.Zero
                     detectDragGestures(

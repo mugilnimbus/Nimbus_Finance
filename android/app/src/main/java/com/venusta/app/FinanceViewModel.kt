@@ -36,22 +36,42 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         if (state.value.financialAccounts.none { it.id == draft.accountId && it.active }) {
             return assistant.entrySaved(draft, false, "The account ${draft.accountName} is no longer active.")
         }
+        draft.loan?.let { loan ->
+            val before = state.value.loans.size
+            // One repayment, no interest; the user can change the plan later under Loans.
+            val known = state.value.loans.map { it.id }.toSet()
+            saveLoan(
+                counterparty = loan.counterparty, direction = loan.direction, principalMinor = draft.amountMinor,
+                account = draft.accountId, startDate = draft.date, planType = LoanPlanType.ONE_TIME, annualInterestBps = 0,
+                termMonths = 1, dueDay = loan.dueDate.dayOfMonth, monthlyPaymentMinor = 0, note = draft.note,
+                firstDueDate = loan.dueDate, reminderDaysBefore = 1, customRepayments = emptyList()
+            )
+            val created = state.value.loans.firstOrNull { it.id !in known }
+            return assistant.entrySaved(draft, state.value.loans.size > before, record = created?.let { SavedRecordRef(SavedRecordKind.LOAN, it.id) }, currencyCode = state.value.currencyCode)
+        }
         viewModelScope.launch {
             when (draft.source) {
                 AssistantEntrySource.CHAT -> {
                     val before = state.value.transactions.size
+                    val known = state.value.transactions.map { it.id }.toSet()
                     saveTransaction(
                         amountMinor = draft.amountMinor, type = draft.type, category = draft.category, account = draft.accountId,
                         date = draft.date, note = draft.note, paymentMethod = draft.paymentMethod
                     )
-                    assistant.entrySaved(draft, state.value.transactions.size > before)
+                    val created = state.value.transactions.firstOrNull { it.id !in known }
+                    assistant.entrySaved(draft, state.value.transactions.size > before, record = created?.let { SavedRecordRef(SavedRecordKind.TRANSACTION, it.id) }, currencyCode = state.value.currencyCode)
                 }
                 AssistantEntrySource.PHOTO -> {
                     val attachment = draft.imageUri?.let { com.venusta.app.ui.readAttachment(getApplication(), it).getOrNull() }
+                    val known = state.value.transactions.map { it.id }.toSet()
                     val count = saveScannedInvoice(
                         draft.note, draft.date, draft.accountId, draft.lines, attachment, draft.type, "", draft.minuteOfDay, draft.paymentMethod
                     )
-                    assistant.entrySaved(draft, count > 0, if (count > 0 && draft.imageUri != null && attachment == null) "The photo was not attached." else "")
+                    val created = state.value.transactions.firstOrNull { it.id !in known }
+                    assistant.entrySaved(
+                        draft, count > 0, if (count > 0 && draft.imageUri != null && attachment == null) "The photo was not attached." else "",
+                        record = created?.let { SavedRecordRef(SavedRecordKind.TRANSACTION, it.id) }, currencyCode = state.value.currencyCode
+                    )
                 }
             }
         }

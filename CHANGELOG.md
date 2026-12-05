@@ -8,8 +8,11 @@ Each version lists what was added, changed, fixed and removed.
 
 - The app is named Venusta, with a new icon from NASA's Magellan image of Venus.
 - A new look: frosted glass over a soft glow, in Night (dark) or Pearl (light), with six glow colours. Venus gold is the default.
-- One glass dock replaces the tab bar and the floating buttons. Tap its left button for sections, swipe it to change section, tap or swipe up for the assistant, and use its camera and plus buttons to add entries. Settings hides the dock. The screen redraws only when something changes, so the display follows the phone's refresh-rate setting. On phones with adaptive refresh (Android 15 and later), Venusta asks for about 30 Hz in the assistant chat, 60 Hz for normal changes and the highest rate while scrolling.
+- One glass dock replaces the tab bar and the floating buttons. Tap its left button for sections, swipe it to change section, tap or swipe up for the assistant, and use its camera and plus buttons to add entries. Settings hides the dock. The dock and the chat bar float over the screen, so content scrolls behind them, and they glow in your glow colour. The screen redraws only when something changes, so the display follows the phone's refresh-rate setting. On phones with adaptive refresh (Android 15 and later), Venusta asks for about 30 Hz in the assistant chat, 60 Hz for normal changes and the highest rate while scrolling.
 - Add an expense or income from the assistant chat, for example "Spent 250 on lunch from Cash". The assistant prepares a card; nothing is saved until you tap Save.
+- Money borrowed or lent in the assistant chat, for example "Got 400 from A, repay in 6 months", becomes a loan card, not income.
+- After you save an entry from the chat, the chat says what was saved and where, with an Edit button that opens it.
+- The assistant starts each chat with a short ledger overview: accounts and balances, loans, investments, groups and categories, all calculated by the app.
 - Attach an invoice photo in the assistant chat. Finance reads it, shows the entry on a card, and opens the full review when any detail is uncertain.
 - Invoice photos are read twice, by the vision model and by OCR, when the AI runtime is installed. The card shows when both reads found the same total.
 
@@ -23,6 +26,7 @@ Each version lists what was added, changed, fixed and removed.
 - Finance app, server and docs are one public repository under Apache-2.0. The on-device AI runtime has its own repository.
 - Release APKs are GitHub Release files, not tracked files.
 - The assistant can prepare entries for you to save. It still cannot change settings or existing records.
+- The assistant's default context is 8,192 tokens.
 - A sync change the server refuses is held aside and shown; other changes and new records from the server still sync.
 
 ### Fixed

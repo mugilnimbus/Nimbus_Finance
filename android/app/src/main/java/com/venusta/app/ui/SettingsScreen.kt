@@ -272,7 +272,7 @@ fun SettingsScreen(
         modifier = modifier.fillMaxSize(),
         state = settingsListState,
         // Settings shows no dock, so it needs only the usual bottom space.
-        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 36.dp),
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 36.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
         item {

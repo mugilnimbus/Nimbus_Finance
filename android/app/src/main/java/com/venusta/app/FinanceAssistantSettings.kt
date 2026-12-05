@@ -23,7 +23,7 @@ data class FinanceAssistantSettings(
     val systemPrompt: String = FinanceAssistantTools.systemPrompt(),
     val responseStyle: FinanceAssistantResponseStyle = FinanceAssistantResponseStyle.NATURAL,
     val inferenceLocation: FinanceAssistantInferenceLocation = FinanceAssistantInferenceLocation.AUTOMATIC,
-    val contextTokens: Int = 4_096,
+    val contextTokens: Int = 8_192,
     val maxOutputTokens: Int = 384,
     val temperature: Double = 0.0,
     val topK: Int = 1,
@@ -44,11 +44,13 @@ class FinanceAssistantSettingsStore(context: Context) {
         val promptVersion = preferences.getInt("prompt_contract_version", 1)
         val storedContext = preferences.getInt("context_tokens", defaults.contextTokens)
         val contextTokens = if (
-            preferences.getInt("context_default_version", 0) < CONTEXT_DEFAULT_VERSION && storedContext == 16_384
+            preferences.getInt("context_default_version", 0) < CONTEXT_DEFAULT_VERSION && storedContext in OLD_CONTEXT_DEFAULTS
         ) defaults.contextTokens else storedContext
         val shouldUpgradeOldDefault = promptVersion < PROMPT_CONTRACT_VERSION && storedPrompt?.let {
             it.contains("All propose tools only create") || it.contains("assistant_help(); search_entities") ||
-                it.contains("Never ask the user for start or end dates when a named period applies")
+                it.contains("Never ask the user for start or end dates when a named period applies") ||
+                // A prompt from before propose_loan would steer loans into income.
+                (it.contains("propose_entry(") && !it.contains("propose_loan("))
         } == true
         return FinanceAssistantSettings(
             systemPrompt = if (shouldUpgradeOldDefault) defaults.systemPrompt else storedPrompt
@@ -97,8 +99,10 @@ class FinanceAssistantSettingsStore(context: Context) {
     fun restoreDefaults(): FinanceAssistantSettings = FinanceAssistantSettings().also(::save)
 
     private companion object {
-        const val PROMPT_CONTRACT_VERSION = 2
-        const val CONTEXT_DEFAULT_VERSION = 1
+        const val PROMPT_CONTRACT_VERSION = 3
+        const val CONTEXT_DEFAULT_VERSION = 2
+        /** Earlier defaults; a phone still on one of them moves to the current default once. */
+        private val OLD_CONTEXT_DEFAULTS = setOf(16_384, 4_096)
     }
 }
 

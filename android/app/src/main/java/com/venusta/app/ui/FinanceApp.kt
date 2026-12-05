@@ -126,6 +126,8 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
                 Scaffold(
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground,
+                    // Content runs to the bottom edge, behind the dock and the gesture bar; lists add their own bottom space.
+                    contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = DockClearance)) }
                 ) { padding ->
                 when (tab) {
@@ -194,14 +196,6 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
                 }
                 }
             }
-            if (showDock) {
-                // A soft fade under the dock, so rows scrolling past it never clash with it.
-                val fade = VenustaVisuals.accents.background
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(130.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, fade.copy(alpha = .78f), fade.copy(alpha = .94f))))
-                )
-            }
             SectionMenu(
                 visible = sectionMenu && showDock,
                 current = tab,
@@ -242,7 +236,14 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
                 accounts = state.financialAccounts,
                 onPhoto = viewModel::scanAssistantPhoto,
                 onReview = { assistantReview = assistantState.entryDraft },
-                onDraftAccount = viewModel::changeAssistantDraftAccount
+                onDraftAccount = viewModel::changeAssistantDraftAccount,
+                // Edit opens the normal editor on the saved record, over the chat.
+                onEditSaved = { record ->
+                    when (record.kind) {
+                        com.venusta.app.SavedRecordKind.TRANSACTION -> state.transactions.firstOrNull { it.id == record.id }?.let { editingTransaction = it }
+                        com.venusta.app.SavedRecordKind.LOAN -> state.loans.firstOrNull { it.id == record.id }?.let { editingLoan = it }
+                    }
+                }
             )
         }
 
@@ -298,7 +299,31 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
         }
         if (selectGroup) SelectItemDialog("Choose shared group", state.groups, { it.name }, { selectGroup = false }) { group -> selectGroup = false; sharedGroup = group }
         if (selectExpenseSet) SelectItemDialog("Choose expense set", state.expenseSets, { it.name }, { selectExpenseSet = false }) { set -> selectExpenseSet = false; addTransactionSetId = set.id }
-        assistantReview?.takeIf { it.source == AssistantEntrySource.CHAT }?.let { draft ->
+        // A loan card reviews in the normal loan editor, filled with the prepared values.
+        assistantReview?.let { draft -> draft.loan?.let { loan -> draft to loan } }?.let { (draft, loan) ->
+            LoanEditorSheet(
+                state.currencyCode, state.financialAccounts,
+                com.venusta.app.data.Loan(
+                    id = draft.id, counterparty = loan.counterparty, direction = loan.direction, principalMinor = draft.amountMinor,
+                    account = draft.accountId, startEpochDay = draft.date.toEpochDay(), dueDay = loan.dueDate.dayOfMonth,
+                    note = draft.note, firstDueEpochDay = loan.dueDate.toEpochDay()
+                ),
+                onDismiss = { assistantReview = null }
+            ) { edited ->
+                val before = state.loans.size
+                viewModel.saveLoan(
+                    null, edited.counterparty, edited.direction, edited.principalMinor, edited.account,
+                    edited.startDate, edited.planType, edited.annualInterestBps, edited.termMonths, edited.dueDay,
+                    edited.monthlyPaymentMinor, edited.note, edited.firstDueDate, edited.reminderDaysBefore,
+                    edited.customRepayments, edited.paidInstallments, edited.cashTreatment,
+                    edited.currentlyAvailableCashMinor, edited.reconciledBalanceMinor, edited.purpose, edited.downPaymentMinor,
+                    edited.interestMode
+                )
+                assistantReview = null
+                if (viewModel.state.value.loans.size > before) viewModel.assistantDraftReviewed()
+            }
+        }
+        assistantReview?.takeIf { it.source == AssistantEntrySource.CHAT && it.loan == null }?.let { draft ->
             TransactionEditorSheet(
                 currencyCode = state.currencyCode,
                 customExpenseCategories = (state.budgets.map { it.category } + state.categories.filter { it.type == com.venusta.app.data.TransactionType.EXPENSE && it.active }.map { it.name }).distinct(),

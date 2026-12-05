@@ -4,6 +4,7 @@ import com.venusta.app.data.FinanceRepository
 import com.venusta.app.data.FinanceState
 import com.venusta.app.data.FinancialAccount
 import com.venusta.app.data.FinancialAccountType
+import com.venusta.app.data.LoanDirection
 import com.venusta.app.data.StoredPendingConfirmation
 import com.venusta.app.data.TransactionType
 import com.venusta.app.data.incomeCategories
@@ -111,6 +112,7 @@ class FinanceAssistantTools(
                 "query_investments" -> queryInvestments(arguments)
                 "query_groups" -> queryGroups(arguments)
                 "propose_entry" -> proposeEntry(arguments)
+                "propose_loan" -> proposeLoan(arguments)
                 else -> throw ToolContractException(
                     "UNKNOWN_TOOL",
                     "You called '$name', but that tool does not exist.",
@@ -408,6 +410,76 @@ class FinanceAssistantTools(
         return AssistantToolResult(result.toString(), draft = draft)
     }
 
+    /** Prepares one loan: money borrowed or lent is debt, never income or spending. The user confirms on a card. */
+    private fun proposeLoan(args: JSONObject): AssistantToolResult {
+        args.requireOnly("direction", "counterparty", "amount", "account", "date", "due", "months", "note")
+        val state = currentState()
+        val directionWord = args.optionalReference("direction") ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "direction is required.", "Send direction=BORROWED if the user received the money, or LENT if the user gave it."
+        )
+        val direction = when (directionWord.uppercase()) {
+            "BORROWED", "BORROW", "OWE", "I_OWE" -> LoanDirection.BORROWED
+            "LENT", "LEND", "LOANED", "OWED_TO_ME" -> LoanDirection.LENT
+            else -> throw ToolContractException("INVALID_ENUM", "direction '$directionWord' is not valid.", "Use direction=BORROWED or direction=LENT.")
+        }
+        val counterparty = args.optionalReference("counterparty")?.take(80) ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "counterparty is required.", "Send the person or lender the user named, or ask the user with a clarification."
+        )
+        val amount = requiredEntryAmount(args, state)
+        val (account, accountWarning) = entryAccount(args, state)
+        val date = entryDate(args)
+        val due = args.optionalDate("due")
+        val months = if (args.has("months") && !args.isNull("months")) args.optionalBoundedInt("months", 1, 1, 1_200) else null
+        val dueDate = due ?: months?.let { date.plusMonths(it.toLong()) } ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "due or months is required.", "Ask the user when it will be repaid with a clarification, then send months or due."
+        )
+        if (!dueDate.isAfter(date)) throw ToolContractException("INVALID_ARGUMENT", "due $dueDate is not after the loan date $date.", "Send a repayment date after the loan date.")
+        val note = args.optionalReference("note")?.take(160).orEmpty()
+        val warnings = listOfNotNull(accountWarning) + listOfNotNull(
+            state.loans.firstOrNull { it.counterparty.equals(counterparty, true) && it.direction == direction && it.principalMinor == amount && it.startEpochDay == date.toEpochDay() }
+                ?.let { "A loan with $counterparty for the same amount already starts on $date. Check that this is not a duplicate." }
+        )
+        val draft = AssistantEntryDraft(
+            source = AssistantEntrySource.CHAT,
+            type = if (direction == LoanDirection.BORROWED) TransactionType.INCOME else TransactionType.EXPENSE,
+            amountMinor = amount, category = "Loan", accountId = account.id, accountName = account.name, date = date, note = note,
+            warnings = warnings, loan = AssistantLoanTerms(direction, counterparty, dueDate)
+        )
+        val result = JSONObject().put("status", "OK").put("tool", "propose_loan").put("readOnly", false).put("saved", false)
+            .put("proposal", JSONObject().put("direction", direction.name).put("counterparty", counterparty)
+                .put("amount", toolMoney(amount, state.currencyCode)).put("account", account.name)
+                .put("date", date.toString()).put("due", dueDate.toString()).put("note", note))
+            .put("warnings", JSONArray(warnings))
+            .put("next", "Return type=final. Say the loan is ready on a card for the user to check and save. Never say it was saved.")
+        return AssistantToolResult(result.toString(), draft = draft)
+    }
+
+    private fun requiredEntryAmount(args: JSONObject, state: FinanceState): Long {
+        val amount = args.optionalAmount("amount", state.currencyCode) ?: throw ToolContractException(
+            "MISSING_ARGUMENT", "amount is required.", "Ask the user for the amount with a clarification, or send amount as a plain number such as 250."
+        )
+        if (amount <= 0L) throw ToolContractException("INVALID_ARGUMENT", "amount must be more than zero.", "Send the amount the user named as a positive number.")
+        if (amount > MAX_ENTRY_MINOR) throw ToolContractException("OUT_OF_RANGE", "amount is unrealistically large.", "Check the amount with the user.")
+        return amount
+    }
+
+    /** The named account, or the first active one with a warning to check it. */
+    private fun entryAccount(args: JSONObject, state: FinanceState, key: String = "account"): Pair<FinancialAccount, String?> {
+        val active = state.financialAccounts.filter { it.active }
+        args.optionalReference(key)?.let { return resolveAccount(state, it) to null }
+        val account = active.firstOrNull() ?: throw ToolContractException("NOT_FOUND", "There is no active account.", "Give a final answer asking the user to add an account.", retryable = false)
+        return account to if (active.size > 1) "No account was named, so ${account.name} was chosen. Change it in Review if needed." else null
+    }
+
+    private fun entryDate(args: JSONObject): LocalDate {
+        val date = args.optionalDate("date") ?: today()
+        if (date.isAfter(today())) throw ToolContractException(
+            "FUTURE_DATE", "date $date is in the future.", "Future payments belong in Scheduled payments; use today or an earlier date."
+        )
+        if (date.isBefore(today().minusYears(10))) throw ToolContractException("OUT_OF_RANGE", "date $date is more than 10 years ago.", "Check the date with the user.")
+        return date
+    }
+
     private fun resolveAccount(state: FinanceState, value: String): FinancialAccount {
         val (id, _) = resolveReference("account", value, state.financialAccounts.filter { it.active }.map { it.id to it.name })
         return state.financialAccounts.first { it.id == id }
@@ -415,7 +487,8 @@ class FinanceAssistantTools(
 
     private fun resolveReference(kind: String, value: String, values: List<Pair<String, String>>): Pair<String, String> {
         values.firstOrNull { it.first == value || it.second.equals(value, true) }?.let { return it }
-        val candidates = values.filter { it.second.contains(value, true) }
+        // "bank account" finds Bank, and "Bank" finds Bank account; a short name must match whole.
+        val candidates = values.filter { it.second.contains(value, true) || (it.second.length >= 3 && value.contains(it.second, true)) }
         if (candidates.size == 1) return candidates.single()
         if (candidates.isEmpty()) throw ToolContractException(
             "NOT_FOUND", "No $kind matches '$value'.",
@@ -431,7 +504,7 @@ class FinanceAssistantTools(
     companion object {
         val TOOL_NAMES = linkedSetOf(
             "query_activity", "current_financial_status", "query_loans", "query_credit_cards",
-            "query_schedules", "query_investments", "query_groups", "propose_entry"
+            "query_schedules", "query_investments", "query_groups", "propose_entry", "propose_loan"
         )
         private const val MAX_ENTRY_MINOR = 100_000_000_000L
 
@@ -442,7 +515,9 @@ class FinanceAssistantTools(
             After status=OK, return type=final with message using exact data; do not repeat the tool.
             After status=ERROR: if retryable, follow error.correction with a corrected tool_call; otherwise return final.
             Greeting: final. Missing user choice: clarification. No Settings access. Omitted asOf means session_context.today.
-            To add or log spending or income, call propose_entry; the user saves its card. Never say it was saved.
+            The ledger overview below (and any ledger_update) lists accounts, balances, loans, investments, groups and categories; use its names and copy its amounts exactly.
+            Venusta tracks: income and expenses, accounts and transfers, loans (borrowed or lent), credit cards, scheduled payments and subscriptions, investments, shared groups.
+            Add spending/income: propose_entry. Money borrowed or lent is a loan, never income: propose_loan. The user saves the card; never say saved.
             Shapes: {"type":"tool_call","id":"1","name":"tool","arguments":{}} or {"type":"final","message":"answer"} or {"type":"clarification","message":"question"}.
             Tools:
             current_financial_status(asOf?): current cash, balances, cycle, commitments, dues.
@@ -450,9 +525,51 @@ class FinanceAssistantTools(
             query_loans(query?,asOf?): balances/payments/due. query_credit_cards(query?,asOf?,start?,endInclusive?): balances/activity.
             query_schedules(query?,from?,to?): subscriptions/upcoming. query_investments(query?,asOf?): investment/business position.
             query_groups(query?): shared balances/entries.
-            propose_entry(type,amount,category,account?,date?,note?,paymentMethod?): type=EXPENSE|INCOME; date default today; no amount: clarification.
+            propose_entry(type,amount,category,account?,date?,note?,paymentMethod?): type=EXPENSE|INCOME.
+            propose_loan(direction,counterparty,amount,account?,date?,due?,months?,note?): BORROWED=user received the money, LENT=user gave it; needs months or due.
             Money strings are final: copy exactly, never rescale. A missing amount field is zero. Dates: YYYY-MM-DD. Enums: uppercase. Supply start and endInclusive together.
         """.trimIndent()
+
+        /**
+         * A compact, app-calculated picture of the ledger for the start of a conversation, so the model
+         * knows which accounts, loans and investments exist and can tell what the user means.
+         * Every amount is final; the model copies it and never recalculates.
+         */
+        fun ledgerOverview(state: FinanceState, today: LocalDate): String {
+            val money = { minor: Long -> toolMoney(minor, state.currencyCode) }
+            val balances = accountBalances(state, today)
+            val active = state.financialAccounts.filter { it.active }
+            val available = state.financialAccounts.filter { it.nature.name == "ASSET" && it.liquidity.name == "LIQUID" }.sumOf { balances[it.id] ?: 0L }
+            val cardDebt = active.filter { it.type == FinancialAccountType.CREDIT_CARD }.sumOf { (balances[it.id] ?: 0L).coerceAtLeast(0L) }
+            val accounts = active.take(30).joinToString("; ") { account ->
+                val balance = balances[account.id] ?: 0L
+                if (account.type == FinancialAccountType.CREDIT_CARD) "${account.name} (credit card) owes ${money(balance.coerceAtLeast(0L))}"
+                else "${account.name} (${account.type.label.lowercase()}) ${money(balance)}"
+            }
+            val loans = state.loans.mapNotNull { loan ->
+                val outstanding = loanBalanceWithAccruedInterest(loan, state, today)
+                if (outstanding <= 0L) null else buildString {
+                    append(if (loan.direction == LoanDirection.BORROWED) "owe ${loan.counterparty} " else "${loan.counterparty} owes ")
+                    append(money(outstanding))
+                    nextLoanDue(loan, state)?.let { append(", due ").append(it) }
+                }
+            }.take(20).joinToString("; ")
+            val investments = investmentSummaries(state, today).filterNot { it.investment.archived }.take(20)
+                .joinToString("; ") { "${it.investment.name} ${money(it.currentValueMinor)}" }
+            val income = (incomeCategories + state.categories.filter { it.active && it.type == TransactionType.INCOME }.map { it.name })
+                .distinctBy { it.lowercase() }.take(20)
+            return listOf(
+                "As of $today. Amounts are final.",
+                "Totals: available ${money(available)}; net worth ${money(personalNetWorth(state, today))}; owed to you ${money(amountOwedToUser(state, today))}; " +
+                    "you owe ${money(totalGroupPayables(state) + totalLoanLiabilities(state, today) + cardDebt)}",
+                "Accounts: ${accounts.ifBlank { "none" }}",
+                "Loans: ${loans.ifBlank { "none" }}",
+                "Investments: ${investments.ifBlank { "none" }}",
+                "Groups: ${state.groups.take(20).joinToString { it.name }.ifBlank { "none" }}",
+                "Expense categories: ${state.availableExpenseCategories().take(40).joinToString()}",
+                "Income categories: ${income.joinToString()}"
+            ).joinToString("\n")
+        }
 
         fun contextJson(state: FinanceState, screen: String, today: LocalDate, pendingSyncCount: Int): String = JSONObject()
             .put("today", today.toString())
@@ -517,7 +634,8 @@ internal fun ungroundedFinalAuditRequest(latestUserRequest: String): String = JS
     .put("latest_user_request", latestUserRequest.take(2_000))
     .put(
         "instruction",
-        "Re-read this request and the retained conversation. If it asks about the user's finances, output the appropriate tool_call now. " +
+        "Re-read this request and the retained conversation. If it asks about the user's finances, or to add or record something, output the appropriate tool_call now; " +
+            "an entry exists only after propose_entry or propose_loan returns OK. " +
             "The Finance read tools provide data access, so never claim that access is unavailable. Names of groups, loans, accounts and investments can be looked up with a tool. Otherwise repeat your previous response."
     )
     .toString()

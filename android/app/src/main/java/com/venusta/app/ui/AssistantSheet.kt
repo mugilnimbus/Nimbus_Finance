@@ -1,5 +1,13 @@
 package com.venusta.app.ui
 
+import androidx.compose.ui.graphics.compositeOver
+
+import androidx.compose.ui.layout.onSizeChanged
+
+import androidx.compose.ui.platform.LocalDensity
+
+import com.venusta.app.SavedRecordRef
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -40,6 +48,7 @@ import com.venusta.app.AssistantEntrySource
 import com.venusta.app.AssistantMessageRole
 import com.venusta.app.AssistantUiState
 import com.venusta.app.data.FinancialAccount
+import com.venusta.app.data.LoanDirection
 import com.venusta.app.data.TransactionType
 import com.venusta.app.ui.theme.IncomeGreen
 import com.venusta.app.ui.theme.VenustaVisuals
@@ -57,7 +66,8 @@ fun FinanceAssistantSheet(
     accounts: List<FinancialAccount> = emptyList(),
     onPhoto: (Uri) -> Unit = {},
     onReview: () -> Unit = {},
-    onDraftAccount: (String) -> Unit = {}
+    onDraftAccount: (String) -> Unit = {},
+    onEditSaved: (SavedRecordRef) -> Unit = {}
 ) {
     // Chat moves in small steps (cursor, spinner, streamed words), so a low rate is enough.
     MicroMotionScreen()
@@ -159,10 +169,15 @@ fun FinanceAssistantSheet(
                 }
             }
 
+            // The composer floats over the messages; they scroll behind its frosted glass.
+            val chatBackdrop = rememberBackdropState()
+            var composerHeight by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxSize().backdropSource(chatBackdrop),
                 state = listState,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp + with(density) { composerHeight.toDp() }),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (state.messages.isEmpty()) item(key = "welcome") {
@@ -189,6 +204,12 @@ fun FinanceAssistantSheet(
                                     Box(Modifier.size(6.dp).background(auroraGradient(), CircleShape))
                                     Text("  Calculated by Venusta", style = MaterialTheme.typography.labelSmall, color = VenustaVisuals.accents.muted)
                                 }
+                                message.saved?.let { record ->
+                                    OutlinedButton(onClick = { onEditSaved(record) }, enabled = !state.busy) {
+                                        Icon(Icons.Default.Edit, null, Modifier.size(18.dp))
+                                        Text("  Edit")
+                                    }
+                                }
                         }
                     }
                 }
@@ -210,9 +231,14 @@ fun FinanceAssistantSheet(
             val accents = VenustaVisuals.accents
             Box(
                 Modifier
+                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .onSizeChanged { composerHeight = it.height }
                     .padding(horizontal = 14.dp, vertical = 12.dp)
-                    .glass(composerShape, accents.glassStrong, accents.glassEdge)
+                    .aiGlow(30.dp)
+                    .clip(composerShape)
+                    .backdropBlur(chatBackdrop, 24.dp, accents.glassStrong, accents.glassStrong.copy(alpha = .94f).compositeOver(accents.background))
+                    .aiEdge(composerShape)
             ) {
                 OutlinedTextField(
                     value = input,
@@ -275,6 +301,7 @@ fun FinanceAssistantSheet(
                     keyboardActions = KeyboardActions(onSend = { submit() })
                 )
             }
+            }
         }
     }
     }
@@ -300,18 +327,29 @@ private fun EntryDraftCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (draft.source == AssistantEntrySource.PHOTO) Icons.Default.ReceiptLong else Icons.Default.EditNote, null)
+                val loan = draft.loan
                 Text(
-                    if (draft.type == TransactionType.INCOME) "  New income" else "  New expense",
+                    when {
+                        loan?.direction == LoanDirection.BORROWED -> "  New loan · you borrowed"
+                        loan != null -> "  New loan · you lent"
+                        draft.type == TransactionType.INCOME -> "  New income"
+                        else -> "  New expense"
+                    },
                     Modifier.weight(1f), fontWeight = FontWeight.Bold
                 )
                 Text(
                     money(draft.amountMinor, currencyCode),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                    color = if (draft.type == TransactionType.INCOME) IncomeGreen else MaterialTheme.colorScheme.onSurface
+                    // A loan is debt, not earnings, so it never shows in the income colour.
+                    color = if (draft.type == TransactionType.INCOME && loan == null) IncomeGreen else MaterialTheme.colorScheme.onSurface
                 )
             }
             if (draft.note.isNotBlank()) Text(draft.note.lineSequence().first(), style = MaterialTheme.typography.bodyMedium)
-            DetailRow("Category", draft.category)
+            draft.loan?.let { loan ->
+                DetailRow(if (loan.direction == LoanDirection.BORROWED) "From" else "To", loan.counterparty)
+                DetailRow("Repay by", loan.dueDate.toString())
+                DetailRow("Plan", "One repayment, no interest")
+            } ?: DetailRow("Category", draft.category)
             DetailRow("Date", draft.date.toString())
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Account", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)

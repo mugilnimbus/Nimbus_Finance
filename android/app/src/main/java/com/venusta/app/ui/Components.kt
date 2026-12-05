@@ -55,13 +55,14 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Currency
 
-internal val FloatingNavigationContentPadding = PaddingValues(
-    start = 18.dp,
-    top = 18.dp,
-    end = 18.dp,
-    // Clears the glass dock, so the last item can scroll into view above it.
-    bottom = DockClearance + 36.dp
-)
+internal val FloatingNavigationContentPadding: PaddingValues
+    @Composable get() = PaddingValues(
+        start = 18.dp,
+        top = 18.dp,
+        end = 18.dp,
+        // Content scrolls behind the floating dock; this space lets the last item rise above it and the gesture bar.
+        bottom = DockClearance + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    )
 
 fun money(minor: Long, currencyCode: String, signed: Boolean = false): String {
     val currency = runCatching { Currency.getInstance(currencyCode) }.getOrDefault(Currency.getInstance("EUR"))

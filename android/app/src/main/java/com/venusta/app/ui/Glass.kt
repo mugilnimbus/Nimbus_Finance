@@ -1,5 +1,6 @@
 package com.venusta.app.ui
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +24,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -64,6 +69,46 @@ fun Modifier.glass(shape: Shape, fill: Color, edge: Color): Modifier =
 fun Modifier.glass(shape: Shape = RoundedCornerShape(22.dp)): Modifier {
     val accents = VenustaVisuals.accents
     return glass(shape, accents.glass, accents.glassEdge)
+}
+
+/**
+ * The AI bars (dock and chat composer): a soft glow in the glow colour around the bar.
+ * Put it before `clip`, so the glow can spread outside the bar; pair it with [aiEdge] after `clip`.
+ * Android 8 draws no blur for it, so the glow is skipped there and only the edge shows.
+ */
+@Composable
+fun Modifier.aiGlow(cornerRadius: Dp, spread: Dp = 12.dp): Modifier {
+    val accents = VenustaVisuals.accents
+    val start = accents.gradientStart.copy(alpha = .42f).toArgb()
+    val end = accents.gradientEnd.copy(alpha = .42f).toArgb()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return this
+    return this.drawWithCache {
+        val corner = cornerRadius.toPx()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, 0f, size.width, size.height, start, end, android.graphics.Shader.TileMode.CLAMP)
+            maskFilter = android.graphics.BlurMaskFilter(spread.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        // The bar is see-through, so cut the bar's own area out: the glow shows only around it.
+        val bar = android.graphics.Path().apply {
+            addRoundRect(0f, 0f, size.width, size.height, corner, corner, android.graphics.Path.Direction.CW)
+        }
+        onDrawBehind {
+            drawIntoCanvas {
+                val canvas = it.nativeCanvas
+                canvas.save()
+                canvas.clipOutPath(bar)
+                canvas.drawPath(bar, paint)
+                canvas.restore()
+            }
+        }
+    }
+}
+
+/** The bright gradient hairline of an AI bar, so it stands out from the plain glass cards. */
+@Composable
+fun Modifier.aiEdge(shape: Shape): Modifier {
+    val accents = VenustaVisuals.accents
+    return this.border(1.5.dp, Brush.linearGradient(listOf(accents.gradientStart.copy(alpha = .9f), accents.gradientEnd.copy(alpha = .9f))), shape)
 }
 
 /** The gradient used only for AI and for the one main action on a screen. */

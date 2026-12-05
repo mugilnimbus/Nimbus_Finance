@@ -18,11 +18,11 @@ import java.time.LocalDate
 
 class FinanceAssistantTest {
     @Test
-    fun `assistant exposes seven read tools and one proposal tool that never saves`() {
+    fun `assistant exposes seven read tools and two proposal tools that never save`() {
         assertEquals(
             setOf(
                 "query_activity", "current_financial_status", "query_loans", "query_credit_cards",
-                "query_schedules", "query_investments", "query_groups", "propose_entry"
+                "query_schedules", "query_investments", "query_groups", "propose_entry", "propose_loan"
             ),
             FinanceAssistantTools.TOOL_NAMES
         )
@@ -33,8 +33,8 @@ class FinanceAssistantTest {
     fun `system prompt is compact and delegates all finance facts`() {
         val prompt = FinanceAssistantTools.systemPrompt()
 
-        // propose_entry adds about 40 tokens; defaultResultsFitTheDefaultOnDeviceContext checks the whole budget.
-        assertTrue(prompt.length < 2_200)
+        // Tool list plus the feature map; defaultResultsFitTheDefaultOnDeviceContext checks the whole budget.
+        assertTrue(prompt.length < 2_800)
         assertTrue(prompt.contains("finance request requires type=tool_call"))
         assertTrue(prompt.contains("Finance read tools calculate all values"))
         assertTrue(prompt.contains("status=OK"))
