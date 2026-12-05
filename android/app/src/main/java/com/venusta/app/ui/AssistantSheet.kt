@@ -59,6 +59,8 @@ fun FinanceAssistantSheet(
     onReview: () -> Unit = {},
     onDraftAccount: (String) -> Unit = {}
 ) {
+    // Chat moves in small steps (cursor, spinner, streamed words), so a low rate is enough.
+    MicroMotionScreen()
     var input by remember { mutableStateOf("") }
     var photoMenu by remember { mutableStateOf(false) }
     var photoError by remember { mutableStateOf<String?>(null) }

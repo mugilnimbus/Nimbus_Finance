@@ -8,7 +8,7 @@ Each version lists what was added, changed, fixed and removed.
 
 - The app is named Venusta, with a new icon from NASA's Magellan image of Venus.
 - A new look: frosted glass over a soft glow, in Night (dark) or Pearl (light), with six glow colours. Venus gold is the default.
-- One glass dock replaces the tab bar and the floating buttons. Tap its left button for sections, swipe it to change section, tap or swipe up for the assistant, and use its camera and plus buttons to add entries. Settings hides the dock. The screen redraws only when something changes, so the display follows the phone's refresh-rate setting.
+- One glass dock replaces the tab bar and the floating buttons. Tap its left button for sections, swipe it to change section, tap or swipe up for the assistant, and use its camera and plus buttons to add entries. Settings hides the dock. The screen redraws only when something changes, so the display follows the phone's refresh-rate setting. On phones with adaptive refresh (Android 15 and later), Venusta asks for about 30 Hz in the assistant chat, 60 Hz for normal changes and the highest rate while scrolling.
 - Add an expense or income from the assistant chat, for example "Spent 250 on lunch from Cash". The assistant prepares a card; nothing is saved until you tap Save.
 - Attach an invoice photo in the assistant chat. Finance reads it, shows the entry on a card, and opens the full review when any detail is uncertain.
 - Invoice photos are read twice, by the vision model and by OCR, when the AI runtime is installed. The card shows when both reads found the same total.

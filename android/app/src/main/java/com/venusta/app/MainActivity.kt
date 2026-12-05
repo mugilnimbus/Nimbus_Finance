@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.venusta.app.data.PrivacyPreferences
 import com.venusta.app.ui.FinanceApp
+import com.venusta.app.ui.FrameRateRoot
 import com.venusta.app.ui.cleanupSensitiveCaches
 import com.venusta.app.ui.theme.VenustaTheme
 
@@ -54,10 +55,12 @@ class MainActivity : FragmentActivity() {
             val state by financeViewModel.state.collectAsStateWithLifecycle()
             SideEffect { applyPrivacy(state.privacy) }
             VenustaTheme(state.baseTheme, state.colorTheme) {
-                if (state.privacy.appLockEnabled && !unlocked) {
-                    LockedFinanceScreen(::requestUnlock)
-                } else {
-                    FinanceApp(financeViewModel, venustaLink) { venustaLink = null }
+                FrameRateRoot {
+                    if (state.privacy.appLockEnabled && !unlocked) {
+                        LockedFinanceScreen(::requestUnlock)
+                    } else {
+                        FinanceApp(financeViewModel, venustaLink) { venustaLink = null }
+                    }
                 }
             }
         }
