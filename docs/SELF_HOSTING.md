@@ -14,40 +14,47 @@ The backend uses Kotlin/JVM, Java 17 and Ktor/Netty. Gradle builds the server; D
 
 ## 1. Prepare your computer
 
-The guided setup currently supports **Windows on an Intel/AMD 64-bit computer** using Linux containers. Linux/macOS setup helpers and ARM builds are not validated by this guide. You do not need Android Studio or an Android SDK to run the server.
+One script, `scripts/venusta.py`, sets up and runs the server on Windows and Linux.
+
+| System | Status |
+|---|---|
+| Linux (Ubuntu, Docker Engine), Intel/AMD 64-bit | Tested: setup with server AI, status, backup, copy-backup, restore-drill |
+| Windows (Docker Desktop with WSL2), Intel/AMD 64-bit | Supported by the script; not yet tested with it |
+| macOS, ARM | Not tested |
+
+You do not need Android Studio, an Android SDK or Java. When the computer has no JDK 17, setup builds the server inside a pinned JDK 17 container.
 
 Install these once:
 
-1. [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/). Complete its WSL2 setup, restart if asked, open Docker Desktop and wait for the engine to start. Select Linux containers.
-2. [Git for Windows](https://git-scm.com/downloads/win).
-3. [PowerShell 7](https://learn.microsoft.com/en-us/powershell/scripting/install/install-powershell-on-windows). Use this instead of the older Windows PowerShell.
-4. **Temurin JDK 17**, not just a JRE, from [Adoptium](https://adoptium.net/temurin/releases/?version=17). In its installer enable **Add to PATH** and **Set JAVA_HOME**. See the [installer instructions](https://adoptium.net/installation/windows).
+| Tool | Windows | Linux |
+|---|---|---|
+| Docker | [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/): finish its WSL2 setup and select Linux containers | [Docker Engine](https://docs.docker.com/engine/install/) and its Compose plugin; add your user to the `docker` group |
+| Git | [Git for Windows](https://git-scm.com/downloads/win) | Your package manager, for example `sudo apt install git` |
+| uv | [uv installer](https://docs.astral.sh/uv/getting-started/installation/) | [uv installer](https://docs.astral.sh/uv/getting-started/installation/) |
 
-Open a new PowerShell 7 window after installation and check:
+Open a new terminal after installation and check:
 
-```powershell
+```bash
 git --version
-java -version
-javac -version
+uv --version
 docker compose version
 docker info --format '{{.OSType}}'
 ```
 
-You should see Git and Java versions, Java compiler version 17, Docker Compose 2.30 or newer, and `linux`. If a command is missing, finish its installation and reopen PowerShell.
+You should see versions for Git, uv and Docker Compose 2.30 or newer, and `linux`. If a command is missing, finish its installation and open a new terminal.
 
-Keep the computer powered on, awake and connected to the internet while using phone sync or server AI. The first build downloads dependencies and images; allow time and disk space. AI models need additional memory and storage. Finance still works locally when the server is offline.
+Keep the computer powered on, awake and connected to the internet while using phone sync or server AI. The first build downloads dependencies and images; allow time and disk space. AI models need additional memory and storage. Venusta still works on the phone when the server is offline.
 
 ## 2. Clone the server
 
-In PowerShell, go to a folder where you want to keep the server, then run:
+In a terminal, go to a folder where you want to keep the server, then run:
 
-```powershell
+```bash
 git clone https://github.com/mugilnimbus/Nimbus_Finance.git
 cd Nimbus_Finance/server
-Get-ChildItem
 ```
 
-You should see `docker-compose.yml`, `gradlew.bat`, `server` and `scripts`. Run the following commands from this `server` folder.
+The folder holds `docker-compose.yml`, `gradlew`, `server` and `scripts`. Run the following commands from this `server` folder.
 
 You do not need to edit the source. Keep this folder: it will hold your local configuration, models and backups.
 
@@ -65,27 +72,37 @@ The Docker setup runs Tailscale for the server; a separate desktop Tailscale ins
 
 ## 4. Build and start the server
 
-Keep Docker Desktop running. From the `server` folder:
+On Windows, keep Docker Desktop running. From the `server` folder:
 
-```powershell
-./scripts/setup-server.ps1 -StartTailscale
+```bash
+uv run scripts/venusta.py setup --tailscale
 ```
 
-Paste the auth key when prompted. The script creates local credentials if missing, builds/tests the server with Java, builds the Docker images and starts the services. Existing credentials and database volumes are preserved on reruns. Do not close the terminal while the first build is running.
+Paste the auth key when prompted. Setup:
+
+1. Checks Docker and, with `--inference`, that Docker can use the NVIDIA GPU.
+2. Creates local credentials if they are missing.
+3. Builds and tests the server.
+4. Builds the Docker images and starts the services.
+5. Waits for the API and prints the phone server address.
+
+Reruns keep existing credentials and database volumes. Do not close the terminal while the first build runs.
+
+On Linux with more than one Docker engine, add `--docker-context default` once; later commands use the same engine.
 
 When setup finishes:
 
-```powershell
-./scripts/server-status.ps1
-./scripts/get-server-address.ps1
-./scripts/open-dashboard.ps1
+```bash
+uv run scripts/venusta.py status
+uv run scripts/venusta.py address
+uv run scripts/venusta.py dashboard
 ```
 
 The dashboard opens on your computer. Save your actual **Phone server address**, such as `https://venusta.example.ts.net`. Do not use this example, `localhost` or `127.0.0.1` on your phone.
 
 **Checkpoint:** the API is ready, database/API/backup containers are running, and Tailscale reports a usable HTTPS address. A backup may need time to finish its first run. Optional inference is not expected yet.
 
-The normal local API/dashboard port is 8080. If it is occupied, stop the conflicting program or ask for help before changing ports; some helper commands currently assume 8080.
+The normal local API/dashboard port is 8080. If it is occupied, stop the conflicting program or set `FINANCE_API_PORT` in `.env`.
 
 Keep `.env`, `.secrets/`, `data/` and `models/` private. They are not included in Git. The dashboard helper obtains a short-lived login link without printing it. Never send your admin key to phone users.
 
@@ -118,11 +135,17 @@ Use a separate one-use registration invitation for each new user. A Venusta regi
 Skip this section if you only need sync. Server AI currently uses the CUDA inference image and requires a compatible NVIDIA GPU, drivers and working Docker GPU support. It is not a CPU-only or AMD/Apple GPU setup. See [NVIDIA container guidance](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
 
 1. Open the dashboard → **Models and inference → Model library**.
-2. Choose a supported model and select **Download model**. Wait for the download to complete. Model licenses and provider access requirements apply.
+2. Choose a supported model and select **Download model**, or add a local file with `add-model` (step 3). Wait for the download to complete. Model licenses and provider access requirements apply.
 3. From the `server` folder, enable inference:
 
-```powershell
-./scripts/setup-server.ps1 -StartTailscale -StartInference
+```bash
+uv run scripts/venusta.py setup --tailscale --inference
+```
+
+On Linux, setup stops with the fix-it steps when Docker cannot reach the GPU. A `.gguf` file already on the computer joins the model library without a copy:
+
+```bash
+uv run scripts/venusta.py add-model /path/to/model.gguf
 ```
 
 4. In the dashboard select/activate the downloaded model and wait until it loads. Service startup alone does not mean a model is ready.
@@ -135,20 +158,18 @@ No model file is bundled in Git. You do not need the separate AI Runtime app for
 
 Run from the `server` folder:
 
-```powershell
-./scripts/server-status.ps1
-./scripts/open-dashboard.ps1
-./scripts/get-server-address.ps1
-docker compose stop
-docker compose start
-docker compose logs --tail 100 finance-api
-docker compose logs --tail 100 tailscale
-./scripts/create-backup.ps1
-./scripts/copy-verified-backup.ps1 -Destination "D:/VenustaBackups"
-./scripts/restore-drill.ps1
-```
+| Task | Command |
+|---|---|
+| Containers, API, server AI, address, backups | `uv run scripts/venusta.py status` |
+| Open the owner dashboard | `uv run scripts/venusta.py dashboard` |
+| Print the phone server address | `uv run scripts/venusta.py address` |
+| Make a verified encrypted backup now | `uv run scripts/venusta.py backup` |
+| Copy the latest backup off this computer | `uv run scripts/venusta.py copy-backup --to /path/to/private/folder` |
+| Test the latest backup in a throwaway database | `uv run scripts/venusta.py restore-drill` |
+| Stop or start the containers | `docker compose stop` · `docker compose start` |
+| Read logs | `docker compose logs --tail 100 finance-api` |
 
-Use your own existing private destination for exported backups. `stop` and `start` operate on existing containers; use setup to create/rebuild them. Do not post unredacted logs.
+Use your own private destination for copied backups. `stop` and `start` act on existing containers; use setup to create or rebuild them. Do not post unredacted logs.
 
 ## Backups and updates
 
@@ -158,12 +179,12 @@ The restore helper tests a backup using an isolated temporary database, not by r
 
 Before an update, read version changes, create/export a backup, then from a clean source checkout:
 
-```powershell
+```bash
 git pull --ff-only
-./scripts/setup-server.ps1 -StartTailscale
+uv run scripts/venusta.py setup --tailscale
 ```
 
-Include `-StartInference` if you use server AI. If Git reports local changes, stop and resolve them without overwriting local configuration. Keep `.env`, `.secrets/`, `data/`, `models/` and Docker volumes. Do not blindly downgrade after a schema migration.
+Include `--inference` if you use server AI. If Git reports local changes, stop and resolve them without overwriting local configuration. Keep `.env`, `.secrets/`, `data/`, `models/` and Docker volumes. Do not blindly downgrade after a schema migration.
 
 Never use `docker compose down -v` or volume pruning for routine cleanup: these can erase your database and Tailscale identity.
 
@@ -173,7 +194,7 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 - Tailscale protects transport. Sync is not end-to-end encrypted against the server owner, who can access server-side records.
 - Keep the dashboard owner-only. Database and model-engine ports are internal; do not enable router forwarding or Tailscale Funnel.
 - Protect the computer's storage, user account and backups. Docker/root administrators can access mounted secrets.
-- Financial AI tools read records and can prepare a new entry. Nothing is saved until you tap Save. Verify important answers against app reports.
+- The assistant reads records and prepares changes. A new, edited or deleted record waits on a card until you tap it; basic display settings change at once. Every assistant change has Undo in the chat until the chat is cleared. Sign-in, server, sync, backup, app-lock and erase settings stay with you. Verify important answers against app reports.
 - Never commit credentials, database/model files, phone/server backups, personal documents or local agent notes.
 - Public issues must contain no personal finances, usernames, tokens, invitation codes or private addresses. If the repository offers **Security → Report a vulnerability**, use it for sensitive reports; otherwise request a private reporting channel without posting exploit details.
 - Setup/build success is not proof of security, phone connectivity, GPU compatibility or a successful restore. Check the relevant behavior on your own deployment.
@@ -182,13 +203,14 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 
 | Problem | What to check |
 |---|---|
-| JDK not found | Install JDK 17 with PATH and JAVA_HOME, reopen PowerShell, check java and javac. |
-| Docker cannot connect | Start Docker Desktop and choose Linux containers. |
-| First build fails | Read the first build error; check internet access, Java 17, disk space and dependency downloads. Do not delete server data. |
+| Docker cannot connect | Windows: start Docker Desktop and choose Linux containers. Linux: start the `docker` service. |
+| Docker permission denied (Linux) | `sudo usermod -aG docker $USER`, then log out and back in. |
+| Image pull fails with `docker-credential-desktop` not found | `~/.docker/config.json` still names Docker Desktop's credential helper after Docker Desktop was removed. Delete the `"credsStore": "desktop"` line. |
+| First build fails | Read the first build error; check internet access, disk space and dependency downloads. Do not delete server data. |
 | Private HTTPS not ready | Tailscale account, device approval, MagicDNS and HTTPS certificates. Rerun setup after correcting settings. |
 | Phone cannot connect | Phone Tailscale VPN connected, correct account/access and actual HTTPS server address; keep the computer awake. |
 | Valid access token required | Sign into Venusta; do not substitute the admin key. |
-| Model unavailable | GPU support, inference enabled, completed download and selected/loaded model. |
+| Model unavailable | GPU support, inference enabled, completed download and a selected model. Opening the assistant starts loading the selected model; wait until it loads. |
 | Sync error | Review server/app status and preserve records; do not clear data as a workaround. |
 
 ## Local development
@@ -197,8 +219,10 @@ From the `server` folder: source is in `server/`; Docker configuration is in `in
 
 To test and build without starting containers:
 
-```powershell
-./gradlew.bat :server:test :server:buildFatJar --dependency-verification=strict
+```bash
+./gradlew :server:test :server:buildFatJar --dependency-verification=strict
 ```
+
+This needs JDK 17. On Windows use `gradlew.bat`.
 
 This repository does not include GitHub publishing or audit workflows. A source push does not restart anyone's server. Third-party dependencies and models retain their respective licenses.

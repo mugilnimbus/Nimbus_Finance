@@ -35,6 +35,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.Closeable
 import java.io.InputStream
+import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -344,7 +345,13 @@ internal class OpenAiResponsesUpstream(
             .header("Accept", "text/event-stream")
             .POST(HttpRequest.BodyPublishers.ofString(body))
             .build()
-        val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        // A pooled connection the engine has already closed fails at once. The engine keeps no state
+        // between requests, so one retry on a fresh connection is safe.
+        val response = try {
+            http.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        } catch (first: IOException) {
+            http.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        }
         return UpstreamStream(response.statusCode(), response.body(), response.headers().firstValue("Content-Type").orElse(null))
     }
 
@@ -385,6 +392,9 @@ internal fun Route.inferenceRoutes(
         if (!call.enforceRateLimit(limiter, "inference-status", auth.sessionId.toString(), INFERENCE_POLICY)) return@get
         val runtime = admin.settings()
         val ready = withContext(Dispatchers.IO) { admin.activeModelReady() }
+        // The app opens no session while the model is not ready, so the status check starts the load.
+        // Without this, a model unloaded by another job would leave the assistant "preparing" for good.
+        if (!ready) withContext(Dispatchers.IO) { runCatching { admin.requestActiveModelLoad() } }
         call.respond(sessions.status(auth.userId, ready, runtime.contextTokens))
     }
 
@@ -445,7 +455,7 @@ internal fun Route.inferenceRoutes(
             throw failure
         } catch (failure: Exception) {
             sessions.fail(session)
-            environment.log.warn("Inference upstream could not be reached: {}", failure.javaClass.simpleName)
+            environment.log.warn("Inference upstream could not be reached: {}: {}", failure.javaClass.simpleName, failure.message)
             return@post call.respond(HttpStatusCode.ServiceUnavailable, ApiError("INFERENCE_UNAVAILABLE", "The private model is not reachable. Try again shortly."))
         }
         if (stream.statusCode !in 200..299) {
