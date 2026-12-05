@@ -23,7 +23,7 @@ Each version lists what was added, changed, fixed and removed.
 - A saved entry shows in the chat as a card read from the ledger, with Edit.
 - A ring in the chat header shows how full the model's context is; tap it for the session telemetry. Settings can hide it.
 - The Venusta logo on the Home header, and a one-colour notification icon.
-- Save an encrypted backup straight to the phone's storage with **Save to device**, or share it as before.
+- Save an encrypted backup straight to the phone's storage with **Save to phone**, or share it to OneDrive, Google Drive or another app.
 - `server/scripts/venusta.py` sets up and runs the server on Windows and Linux: `setup`, `status`, `address`, `dashboard`, `add-model`, `backup`, `copy-backup`, `restore-drill`. It builds the server in a JDK 17 container when the computer has no JDK 17.
 
 ### Changed

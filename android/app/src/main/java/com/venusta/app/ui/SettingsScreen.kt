@@ -202,9 +202,10 @@ fun SettingsScreen(
     var choosingBackupFile by remember { mutableStateOf(false) }
     val saveBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val encrypted = readyBackup
-        readyBackup = null; choosingBackupFile = false
+        choosingBackupFile = false
+        // A cancelled save dialog brings back the choice, so the password need not be typed again.
         if (uri != null && encrypted != null) saveBackup(context, uri, encrypted)
-            .onSuccess { message = "Encrypted backup saved" }
+            .onSuccess { readyBackup = null; message = "Encrypted backup saved" }
             .onFailure { message = it.message ?: "Backup could not be saved" }
     }
     val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -881,8 +882,8 @@ fun SettingsScreen(
     if (readyBackup != null && !choosingBackupFile) AlertDialog(
         onDismissRequest = { readyBackup = null },
         title = { Text("Backup ready") },
-        text = { Text("Save the encrypted file on this device, or share it to a drive or another app.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        confirmButton = { TextButton(onClick = { choosingBackupFile = true; saveBackupFile.launch(backupFileName()) }) { Text("Save to device") } },
+        text = { Text("Save the encrypted file on this phone, or share it to OneDrive, Google Drive or another app.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        confirmButton = { TextButton(onClick = { choosingBackupFile = true; saveBackupFile.launch(backupFileName()) }) { Text("Save to phone") } },
         dismissButton = { TextButton(onClick = {
             readyBackup?.let { shareBackup(context, it).onFailure { error -> message = error.message ?: "Backup could not be shared" } }
             readyBackup = null
