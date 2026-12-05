@@ -20,7 +20,7 @@ graphify-out
 server/build/*
 !server/build/libs
 server/build/libs/*
-!server/build/libs/nimbus-finance-server.jar
+!server/build/libs/venusta-server.jar
 *.apk
 *.aab
 *.gguf

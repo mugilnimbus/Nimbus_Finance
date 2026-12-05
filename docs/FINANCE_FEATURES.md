@@ -1,6 +1,6 @@
 # Finance features
 
-This guide covers Nimbus Finance Android 1.0.0, optional Nimbus AI Runtime 1.0.0, and Docker server 1.0.0. Finance assistant inference can run on device or through the authenticated private server; all Finance reads and calculations still execute on the phone.
+This guide covers Venusta Android 1.0.0, optional Nimbus AI Runtime 1.0.0, and Docker server 1.0.0. Finance assistant inference can run on device or through the authenticated private server; all Finance reads and calculations still execute on the phone.
 
 ## Investments and startups
 
@@ -76,7 +76,7 @@ Choose **Borrow or lend money**, then select:
 
 Choose a one-time, custom, stable monthly, or EMI plan. Interest can be entered as a known rate, derived from principal + contractual monthly payment + term, or marked variable using the lender's current rate as an estimate. The derived path shows the implied nominal annual rate, total repayment, and finance cost before Save. EMI still keeps the lender's editable contractual payment authoritative. When recording each real payment, enter the exact total, principal part, and interest part from the statement.
 
-Choose the first due date or add individual dates/amounts for a custom plan, then select a one- or three-day reminder. For a historical monthly/EMI loan, Nimbus counts how many instalments were due by today and pre-fills that number, but the user must confirm or correct how many were actually paid. Due never means paid automatically.
+Choose the first due date or add individual dates/amounts for a custom plan, then select a one- or three-day reminder. For a historical monthly/EMI loan, Venusta counts how many instalments were due by today and pre-fills that number, but the user must confirm or correct how many were actually paid. Due never means paid automatically.
 
 Historical loan setup separates the liability from cash using three choices:
 
@@ -86,7 +86,7 @@ Historical loan setup separates the liability from cash using three choices:
 
 The optional **Current lender balance** reconciles the calculated remaining balance as of today. Future principal payments reduce that baseline and interest accrues after the reconciliation date. Historical repayments remain visible for reporting and explanation but carry a clear no-current-cash flag unless full history was selected.
 
-For a financed car, property, education, or product purchase, choose the purpose and enter any initial/down payment. The financed principal becomes a liability but is never deposited into Overall. A new purchase reduces only the selected account by the recorded down payment; an older purchase can track its remaining debt without replaying old cash. Nimbus does not guess the current resale value of the purchased asset.
+For a financed car, property, education, or product purchase, choose the purpose and enter any initial/down payment. The financed principal becomes a liability but is never deposited into Overall. A new purchase reduces only the selected account by the recorded down payment; an older purchase can track its remaining debt without replaying old cash. Venusta does not guess the current resale value of the purchased asset.
 
 The Home Overall balance remains available cash. **Personal** is net worth: a cash loan adds the same amount to cash and to the debt, so only interest, spending and repayments that include interest change it.
 
@@ -94,7 +94,7 @@ The Home Overall balance remains available cash. **Personal** is net worth: a ca
 
 Choose **Subscription or scheduled payment**, then enter its expected amount, expense category, payment account, first due date, repeating interval and reminder lead time. Monthly, quarterly and yearly are shortcuts; Custom supports any number of days, weeks, months, or years.
 
-A schedule does not reduce balances by itself. From Upcoming Payments, tap the completion icon, confirm the actual payment date, and Nimbus creates one linked expense and advances the next due date. The confirmation snackbar offers **Undo**. Deleting that linked expense later from Activity also reopens the same occurrence in Upcoming Payments. Pausing or deleting the schedule keeps all expenses already recorded.
+A schedule does not reduce balances by itself. From Upcoming Payments, tap the completion icon, confirm the actual payment date, and Venusta creates one linked expense and advances the next due date. The confirmation snackbar offers **Undo**. Deleting that linked expense later from Activity also reopens the same occurrence in Upcoming Payments. Pausing or deleting the schedule keeps all expenses already recorded.
 
 Android 13 and newer require notification permission. Enable it under Settings → Cycle & reminders. Reminders are calculated from the phone's offline database and do not require the private server to be online.
 
@@ -111,9 +111,9 @@ Deleting an expense set asks what should happen. **Delete set & entries** remove
 
 Open Settings → **Profile & accounts** to add each real account separately, for example `AIB Current`, `Revolut`, `Cash wallet`, `Savings`, or a credit card. Choose asset/liability and liquid/non-liquid treatment, then select that named account when adding income, expenses, transfers, loans, repayments, or schedules. Only liquid assets enter Overall. A card purchase increases the card amount owed and Spent without pretending cash already left; paying the card moves liquid cash into liability reduction. Account names can be edited safely because entries store the stable account ID rather than the display name.
 
-When onboarding an existing account, enable **Start from known balance**, enter the balance (or amount already owed), and choose the date. Nimbus treats that amount as the balance immediately before entries on that date and ignores older entries for that account balance, preventing imported history from being counted twice.
+When onboarding an existing account, enable **Start from known balance**, enter the balance (or amount already owed), and choose the date. Venusta treats that amount as the balance immediately before entries on that date and ignores older entries for that account balance, preventing imported history from being counted twice.
 
-Archive an account when it should no longer appear in new-entry forms. Archiving does not erase the account, its history, or its existing balance; it can be restored later. Nimbus keeps at least one account active.
+Archive an account when it should no longer appear in new-entry forms. Archiving does not erase the account, its history, or its existing balance; it can be restored later. Venusta keeps at least one account active.
 
 ## Shared income
 

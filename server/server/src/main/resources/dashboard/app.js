@@ -31,7 +31,7 @@ function normalizedServer() {
 function deepLink(invite) {
   const params = new URLSearchParams({ server: normalizedServer() });
   if (invite) params.set("invite", invite);
-  return `nimbus://connect?${params.toString()}`;
+  return `venusta://connect?${params.toString()}`;
 }
 
 function setQr(image, value) {
@@ -43,7 +43,7 @@ function updateConnection() {
     const value = deepLink();
     setQr(byId("serverQr"), value);
     byId("openApp").href = value;
-    localStorage.setItem("nimbusServerUrl", normalizedServer());
+    localStorage.setItem("venustaServerUrl", normalizedServer());
   } catch {
     byId("serverQr").removeAttribute("src");
     byId("openApp").href = "#";
@@ -52,8 +52,8 @@ function updateConnection() {
 
 function saveAccount(payload) {
   state.account = payload;
-  if (payload) sessionStorage.setItem("nimbusDashboardAccount", JSON.stringify(payload));
-  else sessionStorage.removeItem("nimbusDashboardAccount");
+  if (payload) sessionStorage.setItem("venustaDashboardAccount", JSON.stringify(payload));
+  else sessionStorage.removeItem("venustaDashboardAccount");
   renderAccount();
 }
 
@@ -337,7 +337,7 @@ byId("createInvite").addEventListener("submit", async (event) => {
   try {
     const invitation = await request("/v1/dashboard/admin/registration-invites", { method: "POST", body: JSON.stringify({ serverUrl: normalizedServer(), expiresInHours: Number(form.get("expiresInHours")), maxUses: 1 }) });
     byId("inviteResult").classList.remove("empty");
-    byId("inviteResult").innerHTML = `<div class="invite-result-content"><img id="inviteQr" class="qr" alt="One-use Nimbus account enrollment QR"><div><p class="step">ONE-USE INVITATION</p><p class="code">${escapeHtml(invitation.code)}</p><p class="muted">Expires ${new Date(invitation.expiresAt).toLocaleString()}</p><button id="copyInvite" class="button secondary" type="button">Copy invitation</button></div></div>`;
+    byId("inviteResult").innerHTML = `<div class="invite-result-content"><img id="inviteQr" class="qr" alt="One-use Venusta account enrollment QR"><div><p class="step">ONE-USE INVITATION</p><p class="code">${escapeHtml(invitation.code)}</p><p class="muted">Expires ${new Date(invitation.expiresAt).toLocaleString()}</p><button id="copyInvite" class="button secondary" type="button">Copy invitation</button></div></div>`;
     setQr(byId("inviteQr"), invitation.deepLink);
     byId("copyInvite").addEventListener("click", async () => { await navigator.clipboard.writeText(invitation.code); showNotice("Invitation copied"); });
     await loadOwnerSummary(); showNotice("Enrollment QR created");
@@ -355,7 +355,7 @@ async function start() {
     byId("buildVersion").textContent = `v${state.config.version}`;
     byId("serverState").textContent = "Server ready";
     byId("serverState").parentElement.classList.add("ready");
-    const saved = localStorage.getItem("nimbusServerUrl");
+    const saved = localStorage.getItem("venustaServerUrl");
     const inferred = location.protocol === "https:" ? location.origin : "";
     byId("serverUrl").value = state.config.serverUrl || saved || inferred;
     updateConnection();
@@ -363,7 +363,7 @@ async function start() {
     byId("serverState").textContent = "Server unavailable"; showNotice(error.message, true);
   }
 
-  try { saveAccount(JSON.parse(sessionStorage.getItem("nimbusDashboardAccount"))); } catch { saveAccount(null); }
+  try { saveAccount(JSON.parse(sessionStorage.getItem("venustaDashboardAccount"))); } catch { saveAccount(null); }
 
   const fragment = new URLSearchParams(location.hash.replace(/^#/, ""));
   const launchToken = fragment.get("owner");

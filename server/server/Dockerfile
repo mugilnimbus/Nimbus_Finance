@@ -3,12 +3,12 @@ FROM ${SERVER_BASE_IMAGE}
 
 RUN apt-get update && apt-get install -y --no-install-recommends wget ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid 10001 nimbus \
-    && useradd --uid 10001 --gid nimbus --home-dir /app --shell /usr/sbin/nologin nimbus
+    && groupadd --gid 10001 venusta \
+    && useradd --uid 10001 --gid venusta --home-dir /app --shell /usr/sbin/nologin venusta
 WORKDIR /app
-COPY server/build/libs/nimbus-finance-server.jar /app/server.jar
-RUN chown nimbus:nimbus /app/server.jar
+COPY server/build/libs/venusta-server.jar /app/server.jar
+RUN chown venusta:venusta /app/server.jar
 
-USER nimbus
+USER venusta
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "-Djansi.passthrough=true", "-jar", "/app/server.jar"]

@@ -1,6 +1,6 @@
 # Security policy
 
-Nimbus Finance is an open-source, self-hosted Android finance application. Do not open a public issue containing financial data, usernames, invitation codes, access or refresh tokens, administrator keys, backup passphrases, Tailscale credentials, screenshots, APK signing material, or database/backup files.
+Venusta is an open-source, self-hosted Android finance application. Do not open a public issue containing financial data, usernames, invitation codes, access or refresh tokens, administrator keys, backup passphrases, Tailscale credentials, screenshots, APK signing material, or database/backup files.
 
 Report a suspected vulnerability privately through GitHub's **Security → Report a vulnerability** flow for this repository. Include the affected version, component, reproduction steps, impact, and a redacted proof. Rotate any credential that may have been exposed before sharing diagnostic output.
 

@@ -1,16 +1,16 @@
 $ErrorActionPreference = "Stop"
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $backupDirectory = (Resolve-Path (Join-Path $projectRoot "data\backups")).Path
-$verifiedCurrent = Get-ChildItem -LiteralPath $backupDirectory -Filter "nimbus-*.dump.gpg" -File |
+$verifiedCurrent = Get-ChildItem -LiteralPath $backupDirectory -Filter "venusta-*.dump.gpg" -File |
     Where-Object { Test-Path -LiteralPath "$($_.FullName).verified" } |
     Sort-Object LastWriteTimeUtc -Descending
-$legacy = Get-ChildItem -LiteralPath $backupDirectory -Filter "nimbus-*.dump.gz.enc" -File |
+$legacy = Get-ChildItem -LiteralPath $backupDirectory -Filter "venusta-*.dump.gz.enc" -File |
     Where-Object { $_.Length -gt 1024 } |
     Sort-Object LastWriteTimeUtc -Descending
 $latest = @($verifiedCurrent) + @($legacy) | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if (-not $latest) { throw "No encrypted backup exists under $backupDirectory" }
 
-$containerName = "nimbus-restore-drill-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+$containerName = "venusta-restore-drill-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
 
 Push-Location $projectRoot
 try {
@@ -37,12 +37,12 @@ try {
     } else {
         "openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/run/secrets/backup_passphrase -in /backups/$($latest.Name) | gzip -d"
     }
-    $restoreCommand = "export PGPASSWORD='$temporaryPassword'; createdb -h $containerName -U postgres nimbus_restore && " +
-        "$decrypt | pg_restore -h $containerName -U postgres -d nimbus_restore --no-owner --exit-on-error"
+    $restoreCommand = "export PGPASSWORD='$temporaryPassword'; createdb -h $containerName -U postgres venusta_restore && " +
+        "$decrypt | pg_restore -h $containerName -U postgres -d venusta_restore --no-owner --exit-on-error"
     docker compose run --rm --no-deps --entrypoint sh finance-backup -c $restoreCommand
     if ($LASTEXITCODE -ne 0) { throw "Backup restore failed" }
 
-    $counts = docker exec $containerName psql -U postgres -d nimbus_restore -Atc `
+    $counts = docker exec $containerName psql -U postgres -d venusta_restore -Atc `
         "SELECT 'users='||count(*) FROM users UNION ALL SELECT 'groups='||count(*) FROM finance_groups UNION ALL SELECT 'changes='||count(*) FROM change_log;"
     if ($LASTEXITCODE -ne 0) { throw "Restored database verification query failed" }
     Write-Host "Restore drill passed using $($latest.Name)"

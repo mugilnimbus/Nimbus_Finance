@@ -6,7 +6,7 @@ if [ "${1#-}" != "$1" ]; then
 fi
 
 if [ "$1" = "postgres" ]; then
-  : "${POSTGRES_USER:=nimbus}"
+  : "${POSTGRES_USER:=venusta}"
   : "${POSTGRES_DB:=$POSTGRES_USER}"
   : "${POSTGRES_PASSWORD_FILE:?POSTGRES_PASSWORD_FILE is required}"
   test -s "$POSTGRES_PASSWORD_FILE" || { echo "PostgreSQL password file is empty" >&2; exit 1; }

@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.nimbus.finance"
+    namespace = "com.venusta.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.nimbus.finance"
+        applicationId = "com.venusta.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 60

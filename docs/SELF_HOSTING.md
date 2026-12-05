@@ -1,14 +1,14 @@
-# Self-hosting the Nimbus Finance server
+# Self-hosting the Venusta server
 
-Run your own server for Nimbus Finance synchronization, shared groups and optional AI assistance. Download the Android apps from the [latest release](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest).
+Run your own server for Venusta synchronization, shared groups and optional AI assistance. Download the Android apps from the [latest release](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest).
 
 Clone the repository and build the server on your computer using the steps below. Your database, credentials, models and backups remain local.
 
 ## Architecture
 
-![Nimbus system](images/architecture.svg)
+![Venusta system](images/architecture.svg)
 
-Nimbus Finance owns the phone ledger and financial calculations. The optional AI Runtime app runs models on the phone without this server. For server use, the phone connects through Tailscale HTTPS to the Finance API. PostgreSQL stores synchronized records, a backup service creates encrypted copies, and the owner dashboard controls optional server AI.
+Venusta owns the phone ledger and financial calculations. The optional AI Runtime app runs models on the phone without this server. For server use, the phone connects through Tailscale HTTPS to the Finance API. PostgreSQL stores synchronized records, a backup service creates encrypted copies, and the owner dashboard controls optional server AI.
 
 The backend uses Kotlin/JVM, Java 17 and Ktor/Netty. Gradle builds the server; Docker runs the API, PostgreSQL, backups, Tailscale and optional inference. The database and inference engine have no public host ports.
 
@@ -53,13 +53,13 @@ You do not need to edit the source. Keep this folder: it will hold your local co
 
 ## 3. Set up your own Tailscale network
 
-Tailscale provides the private connection between your phone and server. It is separate from your Nimbus login.
+Tailscale provides the private connection between your phone and server. It is separate from your Venusta login.
 
 1. Open the [Tailscale admin console](https://login.tailscale.com/admin/) and sign in using your own account. Remember the email and sign-in provider.
 2. If onboarding asks for a first device, install Tailscale on your phone using Step 5, then return here.
 3. In **DNS**, enable **MagicDNS** and **HTTPS Certificates**. Read the certificate notice and use a non-sensitive server hostname.
 4. Under **Settings → Keys**, generate an auth key for the server. Leave **Reusable** and **Ephemeral** off. Keep the key private; setup asks for it using a hidden prompt. If device approval is enabled, approve the server after it joins.
-5. Do not put this key in GitHub, screenshots, issues or the phone's Nimbus login.
+5. Do not put this key in GitHub, screenshots, issues or the phone's Venusta login.
 
 The Docker setup runs Tailscale for the server; a separate desktop Tailscale installation is not required for this path. Each phone connecting to the server needs the Android Tailscale app. [Tailscale auth keys](https://tailscale.com/docs/features/access-control/auth-keys) · [HTTPS setup](https://tailscale.com/docs/how-to/set-up-https-certificates)
 
@@ -81,7 +81,7 @@ When setup finishes:
 ./scripts/open-dashboard.ps1
 ```
 
-The dashboard opens on your computer. Save your actual **Phone server address**, such as `https://nimbus-finance.example.ts.net`. Do not use this example, `localhost` or `127.0.0.1` on your phone.
+The dashboard opens on your computer. Save your actual **Phone server address**, such as `https://venusta.example.ts.net`. Do not use this example, `localhost` or `127.0.0.1` on your phone.
 
 **Checkpoint:** the API is ready, database/API/backup containers are running, and Tailscale reports a usable HTTPS address. A backup may need time to finish its first run. Optional inference is not expected yet.
 
@@ -97,21 +97,21 @@ Keep `.env`, `.secrets/`, `data/` and `models/` private. They are not included i
 4. Turn the connection on and confirm that your server appears in the device list.
 5. Keep Tailscale connected whenever using server sync or AI. No exit node is needed.
 
-For someone else's phone/account, invite them using Tailscale's access controls and grant access to this server. Do not share your account password. A separate Nimbus invitation is needed next.
+For someone else's phone/account, invite them using Tailscale's access controls and grant access to this server. Do not share your account password. A separate Venusta invitation is needed next.
 
 **Checkpoint:** open your actual server address followed by `/health/ready` in the phone browser. It should respond without a connection or certificate error. Never bypass a certificate warning. [Android instructions](https://tailscale.com/docs/install/android)
 
 ## 6. Install Finance and create an account
 
-1. Download the [Nimbus Finance APK and its checksum](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest). The [README](../README.md#install-the-app) explains installation.
+1. Download the [Venusta APK and its checksum](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest). The [README](../README.md#install-the-app) explains installation.
 2. On the computer dashboard, open **Create an enrollment QR**, choose an expiry and click **Create invitation**.
 3. On the phone, keep Tailscale connected. Open Finance → settings gear → **Sync & backup**.
-4. Choose **Scan Nimbus QR** and scan the invitation. Alternatively choose **Create account**, enter the **Server address** and **Registration invite code**.
+4. Choose **Scan Venusta QR** and scan the invitation. Alternatively choose **Create account**, enter the **Server address** and **Registration invite code**.
 5. Choose a **Username**, enter your **Name** and a **Password** of at least 12 characters, then tap **Create**.
 6. Wait for **Account created and synced**. Existing users choose **Sign in**, not another new account.
-7. For another phone belonging to you, connect Tailscale there and sign into the same Nimbus account.
+7. For another phone belonging to you, connect Tailscale there and sign into the same Venusta account.
 
-Use a separate one-use registration invitation for each new user. A Nimbus registration invitation is not a Tailscale auth key and is not the server admin key.
+Use a separate one-use registration invitation for each new user. A Venusta registration invitation is not a Tailscale auth key and is not the server admin key.
 
 ## 7. Optional server AI
 
@@ -144,7 +144,7 @@ docker compose start
 docker compose logs --tail 100 finance-api
 docker compose logs --tail 100 tailscale
 ./scripts/create-backup.ps1
-./scripts/copy-verified-backup.ps1 -Destination "D:/NimbusBackups"
+./scripts/copy-verified-backup.ps1 -Destination "D:/VenustaBackups"
 ./scripts/restore-drill.ps1
 ```
 
@@ -169,7 +169,7 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 
 ## Security and privacy
 
-- Public source does not make your running server public. Access still requires your Tailscale network and Nimbus authentication.
+- Public source does not make your running server public. Access still requires your Tailscale network and Venusta authentication.
 - Tailscale protects transport. Sync is not end-to-end encrypted against the server owner, who can access server-side records.
 - Keep the dashboard owner-only. Database and model-engine ports are internal; do not enable router forwarding or Tailscale Funnel.
 - Protect the computer's storage, user account and backups. Docker/root administrators can access mounted secrets.
@@ -187,7 +187,7 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 | First build fails | Read the first build error; check internet access, Java 17, disk space and dependency downloads. Do not delete server data. |
 | Private HTTPS not ready | Tailscale account, device approval, MagicDNS and HTTPS certificates. Rerun setup after correcting settings. |
 | Phone cannot connect | Phone Tailscale VPN connected, correct account/access and actual HTTPS server address; keep the computer awake. |
-| Valid access token required | Sign into Nimbus; do not substitute the admin key. |
+| Valid access token required | Sign into Venusta; do not substitute the admin key. |
 | Model unavailable | GPU support, inference enabled, completed download and selected/loaded model. |
 | Sync error | Review server/app status and preserve records; do not clear data as a workaround. |
 

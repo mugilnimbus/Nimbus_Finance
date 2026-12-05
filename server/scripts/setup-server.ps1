@@ -14,7 +14,7 @@ foreach ($command in @('git', 'docker')) {
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) { throw "Install $command, reopen PowerShell, then run setup again." }
 }
 . (Join-Path $PSScriptRoot "use-java.ps1")
-Use-NimbusJava -ProjectRoot $projectRoot
+Use-VenustaJava -ProjectRoot $projectRoot
 $dockerOs = & docker info --format '{{.OSType}}'
 if ($LASTEXITCODE -ne 0) { throw "Start Docker Desktop with Linux containers, then run setup again." }
 if (($dockerOs | Out-String).Trim() -ne 'linux') { throw "Switch Docker Desktop to Linux containers, then run setup again." }
@@ -113,7 +113,7 @@ try {
         docker compose --profile tailscale restart tailscale
         if ($LASTEXITCODE -ne 0) { throw "Tailscale restart failed" }
     }
-    Write-Host "Nimbus server setup completed."
+    Write-Host "Venusta server setup completed."
     Write-Host "Local computer API: http://127.0.0.1:8080"
     if ($StartTailscale) {
         $serverAddress = $null

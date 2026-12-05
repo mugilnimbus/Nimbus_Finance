@@ -49,6 +49,7 @@ captures/
 *.tflite
 
 # Phone and database backups
+*.venustabackup
 *.nimbusbackup
 *.sjbackup
 *.dump

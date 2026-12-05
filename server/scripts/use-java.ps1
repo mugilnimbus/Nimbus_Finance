@@ -1,4 +1,4 @@
-function Use-NimbusJava {
+function Use-VenustaJava {
     param([Parameter(Mandatory = $true)][string]$ProjectRoot)
 
     $workspaceRoot = Split-Path -Parent $ProjectRoot
@@ -27,6 +27,6 @@ function Use-NimbusJava {
     if ($LASTEXITCODE -ne 0) { throw "Java is present but could not be started." }
     $versionMatch = [regex]::Match($javaVersionText, 'version\s+"(?:1\.)?(\d+)')
     if (-not $versionMatch.Success -or [int]$versionMatch.Groups[1].Value -lt 17) {
-        throw "Nimbus requires JDK 17 or newer. Detected: $($javaVersionText.Trim())"
+        throw "Venusta requires JDK 17 or newer. Detected: $($javaVersionText.Trim())"
     }
 }

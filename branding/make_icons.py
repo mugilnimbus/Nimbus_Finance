@@ -1,0 +1,70 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["pillow>=10"]
+# ///
+"""Builds the Venusta launcher icon from branding/venus-source.jpg.
+
+Run from the repository root:  uv run branding/make_icons.py [path-to-full-size-image]
+With a path, it first writes a 1024 px copy of that image to branding/venus-source.jpg.
+"""
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
+
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT / "branding" / "venus-source.jpg"
+RES = ROOT / "android" / "app" / "src" / "main" / "res"
+# Adaptive icon foreground sizes: 108 dp at each density.
+DENSITIES = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+PLANET = 54 / 108  # a clean disc with clear space around it, no glow
+
+
+def planet_disc(image: Image.Image) -> Image.Image:
+    """Crops the planet from the black background and returns it as a round RGBA image."""
+    grey = image.convert("L").point(lambda v: 255 if v > 24 else 0)
+    box = grey.getbbox()
+    disc = image.crop(box).convert("RGB")
+    size = min(disc.size)
+    disc = disc.resize((size, size), Image.LANCZOS)
+    # Stronger contrast and colour keep the surface readable at icon size.
+    disc = ImageEnhance.Contrast(disc).enhance(1.18)
+    disc = ImageEnhance.Color(disc).enhance(1.12)
+    mask = Image.new("L", (size, size), 0)
+    inset = size * 0.006
+    ImageDraw.Draw(mask).ellipse((inset, inset, size - inset, size - inset), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(size * 0.002))
+    # A soft shade on the lower right gives the flat map a little depth.
+    shade = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(shade).ellipse((-size * 0.25, -size * 0.25, size * 1.05, size * 1.05), fill=255)
+    shade = shade.filter(ImageFilter.GaussianBlur(size * 0.12))
+    disc = Image.composite(disc, ImageChops.multiply(disc, Image.new("RGB", disc.size, (120, 70, 40))), shade)
+    out = disc.convert("RGBA")
+    out.putalpha(mask)
+    return out
+
+
+def foreground(disc: Image.Image, px: int) -> Image.Image:
+    canvas = Image.new("RGBA", (px, px), (0, 0, 0, 0))
+    d = int(px * PLANET)
+    planet = disc.resize((d, d), Image.LANCZOS)
+    canvas.alpha_composite(planet, ((px - d) // 2, (px - d) // 2))
+    return canvas
+
+
+def main() -> None:
+    if len(sys.argv) > 1:
+        full = Image.open(sys.argv[1]).convert("RGB")
+        full.thumbnail((1024, 1024), Image.LANCZOS)
+        SOURCE.parent.mkdir(exist_ok=True)
+        full.save(SOURCE, quality=90)
+    disc = planet_disc(Image.open(SOURCE))
+    for density, px in DENSITIES.items():
+        folder = RES / f"mipmap-{density}"
+        folder.mkdir(exist_ok=True)
+        foreground(disc, px).save(folder / "ic_launcher_foreground.png", optimize=True)
+    foreground(disc, 512).save(ROOT / "branding" / "venusta-icon-512.png", optimize=True)
+
+
+if __name__ == "__main__":
+    main()

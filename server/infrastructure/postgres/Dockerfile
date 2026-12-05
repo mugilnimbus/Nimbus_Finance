@@ -5,11 +5,11 @@ RUN apk upgrade --no-cache \
     && apk add --no-cache postgresql17 postgresql17-contrib su-exec tzdata
 
 ENV PGDATA=/var/lib/postgresql/data
-COPY infrastructure/postgres/entrypoint.sh /usr/local/bin/nimbus-postgres-entrypoint
-RUN chmod 0555 /usr/local/bin/nimbus-postgres-entrypoint \
+COPY infrastructure/postgres/entrypoint.sh /usr/local/bin/venusta-postgres-entrypoint
+RUN chmod 0555 /usr/local/bin/venusta-postgres-entrypoint \
     && mkdir -p /var/lib/postgresql/data /run/postgresql \
     && chown -R postgres:postgres /var/lib/postgresql/data /run/postgresql
 
 VOLUME ["/var/lib/postgresql/data"]
-ENTRYPOINT ["/usr/local/bin/nimbus-postgres-entrypoint"]
+ENTRYPOINT ["/usr/local/bin/venusta-postgres-entrypoint"]
 CMD ["postgres"]

@@ -3,7 +3,7 @@
 Status: **Android 1.0.0 / AI Runtime 1.0.0 / server 1.0.0 implemented; normalized physical-store and encrypted-object cutovers remain gated**
 Reviewed for: **1.0.0**
 
-This package describes the current Nimbus Finance implementation: an offline-first Android application that can use this Windows computer as a private synchronization server running in Docker.
+This package describes the current Venusta implementation: an offline-first Android application that can use this Windows computer as a private synchronization server running in Docker.
 
 ## Documents
 

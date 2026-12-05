@@ -24,8 +24,8 @@ Format: **Mermaid in Markdown**
 
 ```mermaid
 flowchart LR
-    Owner["Owner phone\nNimbus app"]
-    Friend["Friend phone\nNimbus app"]
+    Owner["Owner phone\nVenusta app"]
+    Friend["Friend phone\nVenusta app"]
     Tailnet["Private Tailscale network\nHTTPS"]
     Host["This Windows computer\nDocker Desktop"]
     Backup[("Encrypted host backups")]
@@ -75,7 +75,7 @@ flowchart TB
     Scheduler --> Sync["SyncManager\npush then pull"]
     Keys["Android Keystore\nAES-GCM ledger + session keys"] --> Repo
     Keys --> Sync
-    Portable["Password-encrypted\n.nimbusbackup recovery"] --> Repo
+    Portable["Password-encrypted\n.venustabackup recovery"] --> Repo
     Sync --> Client["Versioned JSON API client"]
     Sync -->|"ordered remote merge + cursor"| Repo
 ```
@@ -191,7 +191,7 @@ sequenceDiagram
     participant API as Ktor API
     participant Browser as Admin Dashboard
     actor Friend
-    participant App as Nimbus Android app
+    participant App as Venusta Android app
 
     Owner->>Helper: Open Admin Dashboard
     Helper->>API: Admin key over host loopback
@@ -204,7 +204,7 @@ sequenceDiagram
     API-->>Browser: Invitation + expiry
     Browser->>Browser: Render local SVG enrollment QR
     Friend->>App: Open built-in QR scanner
-    App->>App: CameraX + ML Kit decode nimbus://connect
+    App->>App: CameraX + ML Kit decode venusta://connect
     App->>App: Validate and prefill account screen
     Friend->>App: Choose username, display name, and password
     App->>API: Register and synchronize
@@ -212,16 +212,16 @@ sequenceDiagram
 
 The QR contains no password, authentication session, or administrator credential.
 
-## 9. Nimbus QR routing
+## 9. Venusta QR routing
 
 ```mermaid
 flowchart TD
-    Scan["Built-in Nimbus QR scanner"] --> Validate{"Valid Nimbus link and HTTPS server?"}
-    Validate -->|"No"| Reject["Explain that the QR is not a Nimbus invitation"]
-    Validate -->|"nimbus://connect"| Account{"Registration invite included?"}
+    Scan["Built-in Venusta QR scanner"] --> Validate{"Valid Venusta link and HTTPS server?"}
+    Validate -->|"No"| Reject["Explain that the QR is not a Venusta invitation"]
+    Validate -->|"venusta://connect"| Account{"Registration invite included?"}
     Account -->|"Yes"| Create["Create account with server and invite prefilled"]
     Account -->|"No"| SignIn["Sign in with server prefilled"]
-    Validate -->|"nimbus://join-group"| Session{"Signed in to same server?"}
+    Validate -->|"venusta://join-group"| Session{"Signed in to same server?"}
     Session -->|"Yes"| Join["Prompt to join exactly that group"]
     Session -->|"No"| SignInFirst["Sign in, then continue the pending group join"]
 ```
@@ -337,10 +337,10 @@ flowchart TD
     AccentChoice["Accent: Purple / Emerald / Ocean / Sunset"] --> AccentState["FinanceState.colorTheme\nRoom + backup, phone-local"]
     Phone["Phone light/dark setting"] --> Resolve["Resolve base"]
     BaseState --> Resolve
-    Resolve --> Root["NimbusTheme"]
+    Resolve --> Root["VenustaTheme"]
     AccentState --> Root
     Root --> Material["Neutral light/dark Material surfaces\naccent-driven controls"]
-    Root --> Accent["Base-aware NimbusAccentPalette\ncontrast-tested branded surfaces"]
+    Root --> Accent["Base-aware VenustaAccentPalette\ncontrast-tested branded surfaces"]
     Material --> Controls["Backgrounds, cards, buttons, fields, chips"]
     Accent --> Home["Home gradient + glow + foreground"]
     Accent --> Nav["Glass navigation + border + indicator"]
@@ -587,7 +587,7 @@ The detailed component, sequence, data-exposure, token-transparency, and invoice
 
 ```mermaid
 flowchart LR
-    Phone["Nimbus Finance phone"] --> Mode{"Automatic / On device / Private server"}
+    Phone["Venusta phone"] --> Mode{"Automatic / On device / Private server"}
     Mode -->|"On device"| Binder["Signature Binder protocol 3"]
     Binder --> Runtime["Nimbus AI Runtime\nGemma 4 E2B .litertlm"]
     Mode -->|"Private server"| Tail["Tailscale private HTTPS"]

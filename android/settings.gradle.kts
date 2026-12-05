@@ -30,5 +30,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NimbusFinanceAndroid"
+rootProject.name = "VenustaAndroid"
 include(":app")

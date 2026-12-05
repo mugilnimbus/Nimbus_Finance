@@ -3,7 +3,7 @@
 Status: **canonical contract implemented and tested; normalized physical-store cutover pending**
 Reviewed for: **1.0.0**
 
-This document fixes the durable storage target for Nimbus Finance. The canonical Kotlin money, book, journal, domain-record, snapshot-validation, and composable query contracts are implemented under `com.nimbus.finance.domain`. The complete Room-compatible normalized storage contract is fixed in `NORMALIZED_FINANCE_SCHEMA.sql`. Live application data still uses the encrypted `FinanceState` Room snapshot while the physical-table cutover remains pending. The owner explicitly waived compatibility migration work for existing installed data because a restorable backup exists; this does not waive accounting, idempotency, backup/restore, or device-verification gates for the new schema.
+This document fixes the durable storage target for Venusta. The canonical Kotlin money, book, journal, domain-record, snapshot-validation, and composable query contracts are implemented under `com.venusta.app.domain`. The complete Room-compatible normalized storage contract is fixed in `NORMALIZED_FINANCE_SCHEMA.sql`. Live application data still uses the encrypted `FinanceState` Room snapshot while the physical-table cutover remains pending. The owner explicitly waived compatibility migration work for existing installed data because a restorable backup exists; this does not waive accounting, idempotency, backup/restore, or device-verification gates for the new schema.
 
 The target is deliberately hybrid:
 
@@ -23,7 +23,7 @@ Pure JSON aggregate storage is not the long-term target. Pure event sourcing is 
 3. **A domain action and its journal, outbox row, and action receipt commit atomically.** Partial financial writes are impossible.
 4. **Stable UUIDs identify records.** Names, labels, usernames, and category text are presentation—not identity.
 5. **Corrections preserve history.** Posted journal entries are reversed and replaced; they are not silently edited or deleted.
-6. **Current Nimbus meanings survive migration.** Overall, Personal, Owed to you, Income, Spent, Account out, Cash flow, Economic, group position, loan principal/interest, investment cost basis, and cash requirement must produce parity with the current verified implementation.
+6. **Current Venusta meanings survive migration.** Overall, Personal, Owed to you, Income, Spent, Account out, Cash flow, Economic, group position, loan principal/interest, investment cost basis, and cash requirement must produce parity with the current verified implementation.
 7. **Local-first remains mandatory.** Screens read Room only, and a valid local command succeeds without waiting for a server.
 8. **One currency never balances against another implicitly.** A first release may permit one currency per book; later foreign exchange must use explicit rate and conversion entries.
 9. **Scope is structural.** Personal, group, and business data carry a book and authorization scope in the database, not only in UI filters.

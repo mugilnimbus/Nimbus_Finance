@@ -1,13 +1,13 @@
 # User intent
 
-Nimbus Finance is a private Android finance application for its owner and a small circle of friends. It is distributed directly as an APK rather than through the Play Store.
+Venusta is a private Android finance application for its owner and a small circle of friends. It is distributed directly as an APK rather than through the Play Store.
 
 ## Non-negotiable behavior
 
 - Provide a natural-language finance assistant on every primary destination except Settings. The owner can choose retained on-device inference, retained private-server inference through the existing authenticated Tailscale service, or Automatic mode. On-device turns use the supported Gemma 4 E2B path; private-server turns use the owner's selected compatible model. All financial facts come from a small deterministic Finance tool set on the phone. The assistant can prepare a new expense or income from chat text or an invoice photo; the user saves it on a card. The model chooses tools and writes the final natural response; it never calculates authoritative ledger values.
 - Do not expose database writes through the assistant. Transactions, categories, payments, edits, reversals, and all other mutations remain explicit Finance UI/domain commands until the owner approves a future capability change.
 - Treat the assistant as strict layers: User, retained request/session context, minimal system prompt, Gemma 4 E2B, read-tool gateway, deterministic Finance engine, and encrypted database. Send bounded exact results back through those layers for the final natural answer. If Gemma's tool name or arguments do not match the contract, explain the exact mistake and correction to Gemma inside the same retained session so it can retry; do not surface the internal failed call as the user's answer.
-- Keep displayed assistant conversations and lifetime telemetry encrypted locally. When private-server inference is selected, disclose that bounded user turns and Finance tool results travel through the owner's authenticated Nimbus API to an isolated model container; do not persist them in PostgreSQL or sync them to other users. Maintain personal/group/business authorization boundaries in the phone tool layer and never report remote sync completion before it is confirmed.
+- Keep displayed assistant conversations and lifetime telemetry encrypted locally. When private-server inference is selected, disclose that bounded user turns and Finance tool results travel through the owner's authenticated Venusta API to an isolated model container; do not persist them in PostgreSQL or sync them to other users. Maintain personal/group/business authorization boundaries in the phone tool layer and never report remote sync completion before it is confirmed.
 
 - Track expenses, income, balances, and budgets across daily, monthly, and yearly periods.
 - Work without an internet connection and never lose a locally completed entry because connectivity is unavailable.
@@ -112,7 +112,7 @@ Nimbus Finance is a private Android finance application for its owner and a smal
 
 ## Release boundary
 
-Nimbus 1.0.0 includes offline-first finance with optional private multi-phone synchronization.
+Venusta 1.0.0 includes offline-first finance with optional private multi-phone synchronization.
 
 ## Synchronized release
 
@@ -139,6 +139,6 @@ The backend and Android sync client are implemented. Private remote access requi
 
 This source repository is public. GitHub stores reproducible source, not live server state. Credentials, Docker volumes, backups and signing keys remain private. Tested APKs and checksums are GitHub Release files.
 
-Nimbus 1.0.0 is the first public release. Public version numbers and internal compatibility identifiers are maintained separately.
+Venusta 1.0.0 is the first public release. Public version numbers and internal compatibility identifiers are maintained separately.
 
-Finance and Runtime source are public. Users download APKs from the GitHub Releases of mugilnimbus/Nimbus_Finance and mugilnimbus/Nimbus_Mobile_AI_Runtime, and use the `server/` folder of Nimbus_Finance for optional server setup. No Nimbus image registry, image-only bundle, publishing token or automated workflow is required. Optional on-device Runtime requires no server or Tailscale. Personal documents stay local; public architecture/setup/security belongs in README with an SVG diagram.
+Finance and Runtime source are public. Users download APKs from the GitHub Releases of mugilnimbus/Nimbus_Finance and mugilnimbus/Nimbus_Mobile_AI_Runtime, and use the `server/` folder of Nimbus_Finance for optional server setup. No Venusta image registry, image-only bundle, publishing token or automated workflow is required. Optional on-device Runtime requires no server or Tailscale. Personal documents stay local; public architecture/setup/security belongs in README with an SVG diagram.

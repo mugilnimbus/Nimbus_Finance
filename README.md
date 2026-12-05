@@ -1,8 +1,8 @@
-# Nimbus Finance
+# Venusta
 
 **Can you track your money and ask an AI about it without your finances going to someone else's cloud?**
 
-Nimbus Finance is an offline-first Android finance app. Your ledger stays on your phone, sync runs on a server you own, and AI runs on your phone or your own computer.
+Venusta is an offline-first Android finance app. Your ledger stays on your phone, sync runs on a server you own, and AI runs on your phone or your own computer.
 
 How it works: the app calculates every amount itself with exact integer money. The optional AI assistant reads those results through Finance tools, so it can explain your finances but never invent them. It can prepare a new entry from chat or an invoice photo; you check the card and tap Save.
 
@@ -10,7 +10,17 @@ How it works: the app calculates every amount itself with exact integer money. T
 git clone https://github.com/mugilnimbus/Nimbus_Finance.git
 ```
 
-## Choose how to use Nimbus
+## Names
+
+| Item | Name |
+|---|---|
+| App | Venusta |
+| Android app ID | `com.venusta.app` |
+| Backup files | `.venustabackup`; older `.nimbusbackup` files still restore |
+| GitHub repository | Nimbus_Finance |
+| On-device AI app | Nimbus AI Runtime, a separate app |
+
+## Choose how to use Venusta
 
 Each level adds only devices you trust.
 
@@ -29,20 +39,22 @@ Each level adds only devices you trust.
 - Scan an invoice and allocate its lines to categories.
 - Read reports in cash-flow and economic views, and export CSV.
 - Save encrypted backups.
-- Ask the AI assistant about your records. It has read-only tools and cannot write entries.
+- Ask the assistant about your records, type a new entry, or show it an invoice photo. It prepares a card; nothing is saved until you tap Save.
+- Move around with one glass dock: swipe it to change section, swipe up to ask the assistant.
+- Choose Night or Pearl, and a glow colour: Venus (default), Aurora, Purple, Emerald, Ocean or Sunset.
 
 Feature and metric definitions are in [FINANCE_FEATURES.md](docs/FINANCE_FEATURES.md).
 
 ## How it works
 
-![Nimbus architecture](docs/images/architecture.svg)
+![Venusta architecture](docs/images/architecture.svg)
 
-The Finance app owns the phone ledger and calculates every financial answer. The Runtime app provides optional on-device inference through a Binder interface. For server use, the phone connects through Tailscale HTTPS to your server, which handles authenticated sync and optional inference. The [architecture docs](docs/README.md) describe each part.
+The Venusta app owns the phone ledger and calculates every financial answer. The Runtime app provides optional on-device inference through a Binder interface. For server use, the phone connects through Tailscale HTTPS to your server, which handles authenticated sync and optional inference. The [architecture docs](docs/README.md) describe each part.
 
 ## Install the app
 
 1. Download the Finance APK and `SHA256SUMS.txt` from the [latest release](https://github.com/mugilnimbus/Nimbus_Finance/releases/latest).
-2. Verify the APK hash. On Linux run `sha256sum Nimbus-Finance-v*.apk`. In PowerShell run `Get-FileHash ./Nimbus-Finance-v1.0.0.apk -Algorithm SHA256`.
+2. Verify the APK hash. On Linux run `sha256sum Venusta-v*.apk`. In PowerShell run `Get-FileHash ./Venusta-v1.0.0.apk -Algorithm SHA256`.
 3. Compare the full hash with `SHA256SUMS.txt`.
 4. Open the APK on Android. Allow installation from your browser or file manager, then disable that permission again.
 5. Open Finance and set your accounts, currency and monthly cycle.
@@ -79,7 +91,7 @@ The repository holds two independent Gradle builds.
 
 | Folder | Holds |
 |---|---|
-| `android/` | Finance Android app (`com.nimbus.finance`), unit and device tests, Room schemas |
+| `android/` | Finance Android app (`com.venusta.app`), unit and device tests, Room schemas |
 | `server/` | Ktor sync and inference API, PostgreSQL migrations, Docker and Tailscale files, server scripts |
 | `docs/` | Product intent, architecture, decisions, security, self-hosting guide |
 
@@ -118,6 +130,7 @@ APK helpers write to the ignored `var/dist/` folder.
 | CameraX | Camera for invoice and QR scanning | Apache-2.0 |
 | ZXing | QR code creation | Apache-2.0 |
 | argon2-jvm | Password hashing on the server | LGPL-3.0 |
+| Venus image [PIA00271](https://science.nasa.gov/photojournal/venus-computer-simulated-global-view-of-the-northern-hemisphere/), NASA/JPL Magellan | App icon (`branding/make_icons.py`) | NASA media, no copyright; no NASA endorsement implied |
 
 ## License
 

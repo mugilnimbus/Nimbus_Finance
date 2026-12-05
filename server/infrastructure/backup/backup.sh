@@ -10,10 +10,10 @@ mkdir -p -m 0700 "$GNUPGHOME"
 
 run_backup() {
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-  target="$BACKUP_DIR/nimbus-$stamp.dump.gpg"
+  target="$BACKUP_DIR/venusta-$stamp.dump.gpg"
   encrypted="$target.tmp"
-  dump="$(mktemp /tmp/nimbus-backup.dump.XXXXXX)"
-  verified_dump="$(mktemp /tmp/nimbus-verify.dump.XXXXXX)"
+  dump="$(mktemp /tmp/venusta-backup.dump.XXXXXX)"
+  verified_dump="$(mktemp /tmp/venusta-verify.dump.XXXXXX)"
   cleanup() {
     rm -f "$dump" "$verified_dump" "$encrypted"
   }
@@ -52,7 +52,7 @@ run_backup() {
   sha256sum "$target" > "$target.sha256"
   printf 'format=openpgp-aes256-ocb-aead\ncreated_utc=%s\nsize_bytes=%s\n' \
     "$stamp" "$(wc -c < "$target" | tr -d ' ')" > "$target.verified"
-  find "$BACKUP_DIR" -type f \( -name 'nimbus-*.dump.gpg' -o -name 'nimbus-*.dump.gpg.sha256' -o -name 'nimbus-*.dump.gpg.verified' -o -name 'nimbus-*.dump.gz.enc' \) \
+  find "$BACKUP_DIR" -type f \( -name 'venusta-*.dump.gpg' -o -name 'venusta-*.dump.gpg.sha256' -o -name 'venusta-*.dump.gpg.verified' -o -name 'venusta-*.dump.gz.enc' \) \
     -mtime "+$RETENTION_DAYS" -delete
   echo "Verified encrypted database backup completed: $(basename "$target")"
   date -u +%s > "$BACKUP_DIR/.last-success-epoch"

@@ -1,4 +1,20 @@
-# Nimbus Finance — decision log
+# Venusta — decision log
+
+## Unreleased — Venusta name and the glass design
+
+**Decision:** The app is named Venusta. Its look is frosted glass over a soft glow, with one glass dock for navigation and the assistant.
+
+**Reason:** The owner asked for an AI-first, minimal design and a new name that starts with Venus. Plain "Venus" is close to existing finance and consumer brands, so the name is one distinct word.
+
+| Rule | How it is applied |
+|---|---|
+| One name everywhere | App ID `com.venusta.app`, Kotlin packages, backup format, sync header, server, Docker and settings all use Venusta. Venusta installs as a new app; older `.nimbusbackup` files still restore |
+| Names that stay | The GitHub repository and the separate Nimbus AI Runtime app |
+| Blur without a library | Glass is drawn with Compose graphics layers on Android 12+, with a tinted fill on older phones. Haze was not used: it adds about 25 libraries |
+| Money colours keep their meaning | Spending is plain text, income is green; the glow colour never marks money |
+| Readable text | White text on every gradient keeps 4.5:1 contrast, checked by unit tests |
+| Every gesture has a button | Swipes on the dock repeat what its buttons do |
+| No microphone button | Android speech recognition can send audio off the phone |
 
 ## Unreleased — Assistant prepares ledger entries; the user saves them
 
@@ -14,12 +30,12 @@
 | Anything uncertain goes to review | Duplicate, default account, ambiguous date, unbalanced items, other currency, model suggests income |
 | The chat never claims a save | The reply after a prepared entry is fixed text from Finance, not model text |
 
-- This decision supersedes the read-only assistant boundary in "Nimbus 1.0.0 initial release" below. The seven read tools are unchanged.
+- This decision supersedes the read-only assistant boundary in "Venusta 1.0.0 initial release" below. The seven read tools are unchanged.
 - Settings, deletes, edits of existing records, transfers, loans and schedules stay outside the assistant.
 
 ## 1.0.0 — Two public repositories
 
-**Decision:** Nimbus is two public repositories under the Apache-2.0 license.
+**Decision:** Venusta is two public repositories under the Apache-2.0 license.
 
 | Repository | Holds |
 |---|---|
@@ -48,7 +64,7 @@ Removed GitHub publishing/verification/security workflows, dependency-update aut
 
 The owner selected mugilnimbus/Nimbus_Finance as the only public repository. All three source repositories remain private. Public artifacts are APKs and an image-only server installation bundle, with user instructions in README and SVG architecture diagrams. Personal project references remain private and must never cross the release boundary. Publishing is a deliberate workflow with signing/digest checks and draft approval, not copying source or pushing automatically.
 
-## 1.0.0 — Nimbus 1.0.0 initial release
+## 1.0.0 — Venusta 1.0.0 initial release
 
 Finance is a private, offline-first Android application. UI reads local state; encrypted persistence and a durable outbox protect offline changes. Financial calculations use deterministic integer-money projections. The assistant exposes read-only validated tools, never database writes or Settings access. Optional synchronization and inference preserve explicit trust boundaries. Entry drafts and keyboard-safe floating controls are part of the 1.0.0 experience.
 

@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.3.0" apply false
 }
 
-group = "com.nimbus.finance"
+group = "com.venusta.app"
 version = "1.0.0"
 
 allprojects {

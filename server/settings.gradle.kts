@@ -10,5 +10,5 @@ dependencyResolutionManagement {
     repositories { mavenCentral() }
 }
 
-rootProject.name = "NimbusFinanceServer"
+rootProject.name = "VenustaServer"
 include(":server")

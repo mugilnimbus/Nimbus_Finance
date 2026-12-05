@@ -13,7 +13,7 @@ try {
         -Headers @{ "X-Admin-Key" = $adminKey } -ContentType "application/json" -Body "{}" -TimeoutSec 10
     $dashboardUrl = "http://127.0.0.1:8080/dashboard#owner=$([Uri]::EscapeDataString($launch.token))"
     Start-Process $dashboardUrl
-    Write-Host "Nimbus owner dashboard opened in your browser."
+    Write-Host "Venusta owner dashboard opened in your browser."
     Write-Host "The one-use login link expires in 60 seconds and was not printed."
 } finally {
     $adminKey = $null

@@ -8,13 +8,13 @@ $backupDirectory = Join-Path $projectRoot "data\backups"
 if (-not $Destination) {
     $oneDrive = [Environment]::GetEnvironmentVariable("OneDrive")
     if (-not $oneDrive) { throw "Pass -Destination with a protected directory on another device or encrypted cloud drive" }
-    $Destination = Join-Path $oneDrive "Nimbus verified backups"
+    $Destination = Join-Path $oneDrive "Venusta verified backups"
 }
 $resolvedDestination = [IO.Path]::GetFullPath($Destination)
 if ($resolvedDestination.StartsWith($projectRoot, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "The off-host copy must be outside the Nimbus repository"
+    throw "The off-host copy must be outside the Venusta repository"
 }
-$latest = Get-ChildItem -LiteralPath $backupDirectory -Filter "nimbus-*.dump.gpg" -File |
+$latest = Get-ChildItem -LiteralPath $backupDirectory -Filter "venusta-*.dump.gpg" -File |
     Where-Object { (Test-Path -LiteralPath "$($_.FullName).verified") -and (Test-Path -LiteralPath "$($_.FullName).sha256") } |
     Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
 if (-not $latest) { throw "No verified authenticated backup is available to copy" }

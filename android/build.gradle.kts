@@ -6,7 +6,7 @@ plugins {
     id("com.google.devtools.ksp") version "2.3.0" apply false
 }
 
-group = "com.nimbus.finance"
+group = "com.venusta.app"
 version = "1.0.0"
 
 allprojects {

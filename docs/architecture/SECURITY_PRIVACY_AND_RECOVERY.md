@@ -11,7 +11,7 @@ This document distinguishes implemented controls from cutovers and device checks
 | Boundary | Implemented control |
 |---|---|
 | Finance data on phone | Room snapshot/outbox encrypted with an Android-Keystore AES-GCM key; unreadable state locks instead of resetting; Android automatic backup excludes ledger/session files |
-| Portable phone recovery | `.nimbusbackup` version 3 uses PBKDF2-HMAC-SHA256 with 600,000 iterations, a 32-byte salt, AES-GCM, authenticated header data, and a 12-character/three-character-class creation policy; restore authenticates supported V2/V3 formats, while exports use the Nimbus V3 header |
+| Portable phone recovery | `.venustabackup` version 3 uses PBKDF2-HMAC-SHA256 with 600,000 iterations, a 32-byte salt, AES-GCM, authenticated header data, and a 12-character/three-character-class creation policy; restore authenticates supported V2/V3 formats, while exports use the Venusta V3 header |
 | Finance ↔ AI Runtime | Explicit signature-protected Binder service; caller/session isolation; bounded retained sessions; Gemma 4 E2B identity pinned by Finance; Finance database, credentials, Settings, writes, raw notes, and attachments are not chat tools |
 | Phone ↔ server | Release builds accept HTTPS origins only; debug HTTP is limited to localhost, emulator loopback, and `10.0.2.2`; access tokens are short-lived and refresh tokens rotate |
 | API authorization | Personal scope is rewritten to the authenticated user; group scope requires active membership; UUID operations are idempotent; stale base versions conflict instead of silently overwriting |

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Nimbus Admin Dashboard</title>
+  <title>Venusta Admin Dashboard</title>
   <link rel="icon" type="image/svg+xml" href="/dashboard/icon.svg">
   <link rel="stylesheet" href="/dashboard/app.css">
   <link rel="stylesheet" href="/dashboard/admin.css">
@@ -18,7 +18,7 @@
       <img class="brand-mark" src="/dashboard/icon.svg" alt="" aria-hidden="true">
       <div>
         <p class="eyebrow">PRIVATE FINANCE CLOUD</p>
-        <h1>Nimbus Admin</h1>
+        <h1>Venusta Admin</h1>
         <p class="subhead">Manage this private finance server, connect phones, and keep shared expenses synchronized.</p>
       </div>
       <div class="server-state"><i></i><span id="serverState">Checking server</span></div>
@@ -29,21 +29,21 @@
     <section class="grid primary-grid">
       <article class="card connect-card">
         <div class="card-heading">
-          <div><p class="step">01 · CONNECT</p><h2>Connect Nimbus</h2></div>
+          <div><p class="step">01 · CONNECT</p><h2>Connect Venusta</h2></div>
           <span class="pill">No password in QR</span>
         </div>
-        <p>Install the APK, then open <strong>Settings → Scan Nimbus QR</strong>. Nimbus opens with the private server address filled in.</p>
+        <p>Install the APK, then open <strong>Settings → Scan Venusta QR</strong>. Venusta opens with the private server address filled in.</p>
         <label for="serverUrl">Phone server address</label>
         <div class="input-row">
-          <input id="serverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://nimbus-finance.example.ts.net">
+          <input id="serverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://venusta.example.ts.net">
           <button id="copyServer" class="icon-button" type="button" aria-label="Copy server address">Copy</button>
         </div>
         <div class="qr-wrap">
-          <img id="serverQr" class="qr" alt="QR code that opens Nimbus with this server address">
+          <img id="serverQr" class="qr" alt="QR code that opens Venusta with this server address">
           <div>
             <p class="qr-title">Already have an account?</p>
-            <p class="muted">Use Nimbus's scanner, then sign in with your username and password.</p>
-            <a id="openApp" class="button secondary" href="#">Open Nimbus</a>
+            <p class="muted">Use Venusta's scanner, then sign in with your username and password.</p>
+            <a id="openApp" class="button secondary" href="#">Open Venusta</a>
           </div>
         </div>
       </article>
@@ -73,7 +73,7 @@
         <div id="signedIn" class="signed-in hidden">
           <div class="avatar" id="accountAvatar">S</div>
           <p class="step">SIGNED IN</p>
-          <h3 id="accountName">Nimbus user</h3>
+          <h3 id="accountName">Venusta user</h3>
           <p id="accountUsername" class="muted"></p>
           <p>Your browser session stays in this tab. Sign in separately in the Android app to synchronize that phone.</p>
           <button id="browserSignOut" class="button secondary" type="button">Sign out of dashboard</button>
@@ -185,7 +185,7 @@
       </div>
     </section>
 
-    <footer><span>Nimbus Finance <b id="buildVersion"></b></span><span>Local-first · Private HTTPS · Invitation-only</span></footer>
+    <footer><span>Venusta <b id="buildVersion"></b></span><span>Local-first · Private HTTPS · Invitation-only</span></footer>
   </main>
 </body>
 </html>

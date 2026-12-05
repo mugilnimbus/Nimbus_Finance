@@ -4,11 +4,11 @@ plugins {
     application
 }
 
-group = "com.nimbus.finance"
+group = "com.venusta.app"
 version = "1.0.0"
 
 application {
-    mainClass.set("com.nimbus.finance.server.ApplicationKt")
+    mainClass.set("com.venusta.server.ApplicationKt")
 }
 
 kotlin {
@@ -38,8 +38,8 @@ tasks.test {
 
 tasks.register<Jar>("buildFatJar") {
     group = "build"
-    description = "Builds the self-contained Nimbus Finance server JAR"
-    archiveFileName.set("nimbus-finance-server.jar")
+    description = "Builds the self-contained Venusta server JAR"
+    archiveFileName.set("venusta-server.jar")
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest { attributes["Main-Class"] = application.mainClass.get() }
     from(sourceSets.main.get().output)

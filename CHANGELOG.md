@@ -6,12 +6,20 @@ Each version lists what was added, changed, fixed and removed.
 
 ### Added
 
+- The app is named Venusta, with a new icon from NASA's Magellan image of Venus.
+- A new look: frosted glass over a soft glow, in Night (dark) or Pearl (light), with six glow colours. Venus gold is the default.
+- One glass dock replaces the tab bar and the floating buttons. Tap its left button for sections, swipe it to change section, tap or swipe up for the assistant, and use its camera and plus buttons to add entries.
 - Add an expense or income from the assistant chat, for example "Spent 250 on lunch from Cash". The assistant prepares a card; nothing is saved until you tap Save.
 - Attach an invoice photo in the assistant chat. Finance reads it, shows the entry on a card, and opens the full review when any detail is uncertain.
 - Invoice photos are read twice, by the vision model and by OCR, when the AI runtime is installed. The card shows when both reads found the same total.
 
 ### Changed
 
+- The Android app ID is `com.venusta.app`, so Venusta installs as a new app. Move data with an encrypted backup: older `.nimbusbackup` files still restore.
+- New backups are `.venustabackup` files.
+- Server, Docker and setting names use Venusta. An existing server starts with a new, empty database volume; restore it from a backup.
+- Home shows your available balance, one "Today" summary calculated by the app, and your three latest entries. The other Home panels follow your Home layout settings.
+- Rows show a category icon; spending is shown in plain text and income in green.
 - Finance app, server and docs are one public repository under Apache-2.0. The on-device AI runtime has its own repository.
 - Release APKs are GitHub Release files, not tracked files.
 - The assistant can prepare entries for you to save. It still cannot change settings or existing records.
@@ -33,6 +41,7 @@ Each version lists what was added, changed, fixed and removed.
 
 **App**
 
+- Floating buttons no longer cover amounts or the Mark paid button.
 - Editing a scheduled payment's start date or interval keeps paid occurrences paid.
 - A save while local data is locked for recovery no longer closes the app.
 - A double tap on Send in the assistant no longer sends the message twice.

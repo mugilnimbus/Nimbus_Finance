@@ -1,4 +1,4 @@
--- Nimbus Finance canonical normalized storage contract v1
+-- Venusta canonical normalized storage contract v1
 -- SQLite/Room-compatible reference DDL. PostgreSQL uses equivalent native
 -- UUID, DATE, TIMESTAMPTZ, JSONB and CHECK types while preserving these names,
 -- keys and invariants.

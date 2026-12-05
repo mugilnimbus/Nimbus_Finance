@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.NimbusFinance" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.Venusta" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:statusBarColor">#0D1F1A</item>
