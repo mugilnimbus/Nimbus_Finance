@@ -112,6 +112,8 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
         val backdrop = rememberBackdropState()
         var sectionMenu by remember { mutableStateOf(false) }
         LaunchedEffect(assistantOpen) { if (assistantOpen) sectionMenu = false }
+        // Settings has its own close button, so the dock stays out of the way there.
+        val showDock = !assistantOpen && tab != AppTab.SETTINGS
         fun openTab(destination: AppTab) {
             tab = destination
             sectionMenu = false
@@ -192,7 +194,7 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
                 }
                 }
             }
-            if (!assistantOpen) {
+            if (showDock) {
                 // A soft fade under the dock, so rows scrolling past it never clash with it.
                 val fade = VenustaVisuals.accents.background
                 Box(
@@ -201,14 +203,14 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
                 )
             }
             SectionMenu(
-                visible = sectionMenu && !assistantOpen,
+                visible = sectionMenu && showDock,
                 current = tab,
                 sections = AppTab.entries,
                 badges = emptyMap(),
                 onSelect = ::openTab,
                 onDismiss = { sectionMenu = false }
             )
-            if (!assistantOpen) {
+            if (showDock) {
                 GlassDock(
                     current = tab,
                     sections = bottomDestinations,

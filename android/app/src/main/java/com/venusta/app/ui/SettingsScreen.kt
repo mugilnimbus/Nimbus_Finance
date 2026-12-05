@@ -271,7 +271,8 @@ fun SettingsScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = settingsListState,
-        contentPadding = FloatingNavigationContentPadding,
+        // Settings shows no dock, so it needs only the usual bottom space.
+        contentPadding = PaddingValues(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
         item {
