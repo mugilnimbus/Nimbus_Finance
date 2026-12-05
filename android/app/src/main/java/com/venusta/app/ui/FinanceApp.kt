@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.venusta.app.AssistantEntryDraft
 import com.venusta.app.AssistantEntryKind
 import com.venusta.app.AssistantEntrySource
@@ -42,6 +43,9 @@ import com.venusta.app.data.incomeCategories
 import com.venusta.app.data.DEFAULT_BANK_ACCOUNT_ID
 import com.venusta.app.availableExpenseCategories
 import com.venusta.app.categoryHistoryExamples
+
+/** How often the open app pulls changes from the private server. */
+private const val FOREGROUND_SYNC_INTERVAL_MS = 60_000L
 
 enum class AppTab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
@@ -106,6 +110,17 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
         val bottomDestinations = remember { AppTab.entries.filterNot { it == AppTab.SETTINGS } }
 
         LaunchedEffect(Unit) { viewModel.syncNow() }
+        // Other phones and group members change shared data too: pull when the app returns to the
+        // foreground and once a minute while it stays there. Stops while the app is in the background.
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (true) {
+                    viewModel.refreshFromServer()
+                    kotlinx.coroutines.delay(FOREGROUND_SYNC_INTERVAL_MS)
+                }
+            }
+        }
         LaunchedEffect(activeLink) {
             if (activeLink != null) tab = AppTab.SETTINGS
         }
@@ -438,13 +453,13 @@ private fun FinanceAppContent(viewModel: FinanceViewModel, incomingLink: Venusta
             )
         }
         sharedGroup?.let { group ->
-            SharedEntryEditorSheet(group = group, accounts = state.financialAccounts, currencyCode = state.currencyCode, customExpenseCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.EXPENSE && it.active }.map { it.name }, customIncomeCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.INCOME && it.active }.map { it.name }, onDismiss = { sharedGroup = null }) { draft ->
+            SharedEntryEditorSheet(group = group, accounts = state.financialAccounts, currencyCode = state.currencyCode, selfName = state.ownerName, customExpenseCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.EXPENSE && it.active }.map { it.name }, customIncomeCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.INCOME && it.active }.map { it.name }, onDismiss = { sharedGroup = null }) { draft ->
                 viewModel.saveSharedEntry(group.id, title = draft.title, amountMinor = draft.amountMinor, type = draft.type, category = draft.category, account = draft.account, paidBy = draft.paidBy, participants = draft.participants, date = draft.date, note = draft.note, attachments = draft.attachments)
                 sharedGroup = null
             }
         }
         editingShared?.let { (group, entry) ->
-            SharedEntryEditorSheet(group = group, accounts = state.financialAccounts, currencyCode = state.currencyCode, customExpenseCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.EXPENSE && it.active }.map { it.name }, customIncomeCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.INCOME && it.active }.map { it.name }, existing = entry, onDismiss = { editingShared = null }) { draft ->
+            SharedEntryEditorSheet(group = group, accounts = state.financialAccounts, currencyCode = state.currencyCode, selfName = state.ownerName, customExpenseCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.EXPENSE && it.active }.map { it.name }, customIncomeCategories = state.categories.filter { it.type == com.venusta.app.data.TransactionType.INCOME && it.active }.map { it.name }, existing = entry, onDismiss = { editingShared = null }) { draft ->
                 viewModel.saveSharedEntry(group.id, entry.id, draft.title, draft.amountMinor, draft.type, draft.category, draft.account, draft.paidBy, draft.participants, draft.date, draft.note, draft.attachments)
                 editingShared = null
             }

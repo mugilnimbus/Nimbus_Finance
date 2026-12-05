@@ -67,6 +67,15 @@ class SyncManager private constructor(context: Context) {
         _uiState.value = SyncUiState(pendingCount = repository.syncState.value.pending.size)
     }
 
+    /**
+     * Pulls what other phones and group members changed, for the app in the foreground.
+     * Skips when signed out or when a sync is already running, so calls never pile up.
+     */
+    suspend fun refreshIfIdle() {
+        if (sessions.load() == null || sessions.serverUrl.isBlank() || mutex.isLocked) return
+        syncNow()
+    }
+
     suspend fun syncNow(): Result<Unit> = mutex.withLock {
         runCatching {
             val session = sessions.load() ?: error("Sign in first")

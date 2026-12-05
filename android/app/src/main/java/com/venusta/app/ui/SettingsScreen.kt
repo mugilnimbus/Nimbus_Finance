@@ -197,6 +197,16 @@ fun SettingsScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var createBackupPassword by remember { mutableStateOf(false) }
     var encryptedBackupToRestore by remember { mutableStateOf<String?>(null) }
+    // An encrypted backup waiting for the user to choose where it goes.
+    var readyBackup by remember { mutableStateOf<String?>(null) }
+    var choosingBackupFile by remember { mutableStateOf(false) }
+    val saveBackupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val encrypted = readyBackup
+        readyBackup = null; choosingBackupFile = false
+        if (uri != null && encrypted != null) saveBackup(context, uri, encrypted)
+            .onSuccess { message = "Encrypted backup saved" }
+            .onFailure { message = it.message ?: "Backup could not be saved" }
+    }
     val restoreBackup = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) readBackup(context, uri)
             .onSuccess { raw ->
@@ -650,7 +660,7 @@ fun SettingsScreen(
                 HorizontalDivider()
                 SettingsAction(Icons.Default.Backup, "Save encrypted backup", "Choose a password, then save or share a portable .venustabackup file") { createBackupPassword = true }
                 HorizontalDivider()
-                SettingsAction(Icons.Default.Restore, "Restore a backup file", "Choose an encrypted .venustabackup or .venustabackup file, or an older JSON backup") { restoreBackup.launch("*/*") }
+                SettingsAction(Icons.Default.Restore, "Restore a backup file", "Choose an encrypted .venustabackup or older .nimbusbackup file, or an older JSON backup") { restoreBackup.launch("*/*") }
             }
         }
         }
@@ -864,10 +874,20 @@ fun SettingsScreen(
         onDismiss = { createBackupPassword = false }
     ) { password ->
         runCatching { encryptBackup(viewModel.exportJson(), password) }
-            .onSuccess { encrypted -> shareBackup(context, encrypted).onFailure { message = it.message ?: "Backup could not be saved" } }
+            .onSuccess { encrypted -> readyBackup = encrypted }
             .onFailure { message = it.message ?: "Backup could not be saved" }
         createBackupPassword = false
     }
+    if (readyBackup != null && !choosingBackupFile) AlertDialog(
+        onDismissRequest = { readyBackup = null },
+        title = { Text("Backup ready") },
+        text = { Text("Save the encrypted file on this device, or share it to a drive or another app.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        confirmButton = { TextButton(onClick = { choosingBackupFile = true; saveBackupFile.launch(backupFileName()) }) { Text("Save to device") } },
+        dismissButton = { TextButton(onClick = {
+            readyBackup?.let { shareBackup(context, it).onFailure { error -> message = error.message ?: "Backup could not be shared" } }
+            readyBackup = null
+        }) { Text("Share") } }
+    )
     encryptedBackupToRestore?.let { encrypted -> BackupPasswordDialog(
         title = "Unlock backup", confirmLabel = "Restore", requireConfirmation = false,
         onDismiss = { encryptedBackupToRestore = null }

@@ -129,7 +129,7 @@ Android 13 and newer require notification permission. Enable it under Settings â
 
 Open **Groups** and switch between the two tabs:
 
-- **Shared groups** have members, invitations, equal allocations, settlements, and member-only synchronization.
+- **Shared groups** have members, invitations, equal allocations, settlements, and member-only synchronization. A signed-in phone pulls new changes when the app returns to the screen and every minute while it is open.
 - **Expense sets** are private labels for related personal transactions, such as a solo trip, renovation, wedding, course, or work project.
 
 Deleting an expense set asks what should happen. **Delete set & entries** removes every contained transaction from Activity, reports, budgets, balances, and private sync. **Keep entries** removes only the set and changes its transactions back to ordinary personal entries. Open a set and tap **Report** to jump directly to its filtered report.

@@ -104,7 +104,7 @@ private fun GroupsLanding(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GroupAvatar(group.name); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) {
                             Text(group.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${group.members.size} members • ${group.expenses.size} entries", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            Text("${group.members.size} ${if (group.members.size == 1) "member" else "members"} • ${group.expenses.size} ${if (group.expenses.size == 1) "entry" else "entries"}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                             Text(when { yours > 0 -> "You are owed ${money(yours, state.currencyCode)}"; yours < 0 -> "You owe ${money(yours, state.currencyCode, signed = true)}"; else -> "All settled up" }, color = if (yours >= 0) IncomeGreen else ExpenseRed, fontWeight = FontWeight.SemiBold)
                         }; IconButton(onClick = { deleteGroup = group }) { Icon(Icons.Default.DeleteOutline, "Delete group") }
                     }
@@ -198,6 +198,7 @@ private fun SharedGroupDetail(
         customIncomeCategories = state.categories.filter { it.type == TransactionType.INCOME && it.active }.map { it.name },
         existing = editing,
         currencyCode = state.currencyCode,
+        selfName = state.ownerName,
         onDismiss = { addEntry = false; editing = null }
     ) { draft -> onSaveEntry(editing, draft); addEntry = false; editing = null }
     settleDebt?.let { debt -> SettlementDialog(debt, state.currencyCode, state.ownerName, state.financialAccounts, { settleDebt = null }) { amount, account -> onSettle(debt.from, debt.to, amount, account) } }

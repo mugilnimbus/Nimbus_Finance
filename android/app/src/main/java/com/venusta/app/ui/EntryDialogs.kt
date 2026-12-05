@@ -368,14 +368,14 @@ private fun ManualLineItemEditor(
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SharedEntryEditorSheet(group: FriendGroup, accounts: List<FinancialAccount>, customExpenseCategories: List<String> = emptyList(), customIncomeCategories: List<String> = emptyList(), existing: SharedExpense? = null, initialType: TransactionType = TransactionType.EXPENSE, currencyCode: String = "EUR", onDismiss: () -> Unit, onSave: (SharedEntryDraft) -> Unit) {
+fun SharedEntryEditorSheet(group: FriendGroup, accounts: List<FinancialAccount>, customExpenseCategories: List<String> = emptyList(), customIncomeCategories: List<String> = emptyList(), existing: SharedExpense? = null, initialType: TransactionType = TransactionType.EXPENSE, currencyCode: String = "EUR", selfName: String? = null, onDismiss: () -> Unit, onSave: (SharedEntryDraft) -> Unit) {
     val draft = rememberEntryDraft("shared-entry", existing?.id, group.id)
     var type by draft.remember("type") { mutableStateOf(existing?.type ?: initialType) }
     var title by draft.remember("title") { mutableStateOf(existing?.title.orEmpty()) }
     var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     var category by draft.remember("category") { mutableStateOf(existing?.category ?: if (type == TransactionType.EXPENSE) expenseCategories.first() else incomeCategories.first()) }
     var account by draft.remember("account") { mutableStateOf(existing?.account ?: accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
-    var payer by draft.remember("payer") { mutableStateOf(existing?.paidBy ?: group.members.first()) }
+    var payer by draft.remember("payer") { mutableStateOf(existing?.paidBy ?: defaultSharedPayer(group.members, selfName)) }
     var selected by draft.remember("selected") { mutableStateOf(existing?.participants?.toSet() ?: group.members.toSet()) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }
     var date by draft.remember("date") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.epochDay) } ?: LocalDate.now()) }
@@ -1010,3 +1010,7 @@ fun ScheduledPaymentEditorSheet(
         }
     }
 }
+
+/** A new shared entry starts as paid by the person using the app, when they are in the group. */
+internal fun defaultSharedPayer(members: List<String>, selfName: String?): String =
+    selfName?.takeIf { it in members } ?: members.first()

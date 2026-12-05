@@ -74,9 +74,17 @@ fun shareCsv(context: Context, fileName: String, csv: String): Result<Unit> = ru
     }, "Export report CSV"))
 }
 
+fun backupFileName(): String = "venusta-backup-${java.time.LocalDate.now()}.venustabackup"
+
+/** Writes an encrypted backup to a file the user picked with the system's save dialog. */
+fun saveBackup(context: Context, uri: Uri, backupJson: String): Result<Unit> = runCatching {
+    val output = context.contentResolver.openOutputStream(uri, "wt") ?: error("Venusta could not open that file")
+    output.use { it.write(backupJson.toByteArray(Charsets.UTF_8)) }
+}
+
 fun shareBackup(context: Context, backupJson: String): Result<Unit> = runCatching {
     val directory = File(context.cacheDir, "report_exports").apply { mkdirs() }
-    val file = File(directory, "venusta-backup-${java.time.LocalDate.now()}.venustabackup").apply { writeText(backupJson, Charsets.UTF_8) }
+    val file = File(directory, backupFileName()).apply { writeText(backupJson, Charsets.UTF_8) }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
         type = "application/octet-stream"

@@ -23,6 +23,7 @@ Each version lists what was added, changed, fixed and removed.
 - A saved entry shows in the chat as a card read from the ledger, with Edit.
 - A ring in the chat header shows how full the model's context is; tap it for the session telemetry. Settings can hide it.
 - The Venusta logo on the Home header, and a one-colour notification icon.
+- Save an encrypted backup straight to the phone's storage with **Save to device**, or share it as before.
 - `server/scripts/venusta.py` sets up and runs the server on Windows and Linux: `setup`, `status`, `address`, `dashboard`, `add-model`, `backup`, `copy-backup`, `restore-drill`. It builds the server in a JDK 17 container when the computer has no JDK 17.
 
 ### Changed
@@ -70,6 +71,10 @@ Each version lists what was added, changed, fixed and removed.
 - A transfer shows its amount in Activity and on Home.
 - The assistant renews an expired sign-in instead of failing with "A valid access token is required".
 - The invoice scanner stays open while a scan runs.
+- Changes from your other phones and group members arrive when you return to the app, and every minute while it is open. Before, they arrived only after a restart or a change of your own.
+- A new shared entry is paid by you by default, not by the group's first member.
+- "1 members" and "1 entries" read "1 member" and "1 entry".
+- The restore hint names `.nimbusbackup` files again.
 
 **Server**
 

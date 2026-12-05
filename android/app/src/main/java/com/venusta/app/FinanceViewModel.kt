@@ -960,6 +960,8 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     }
     fun logout() { entryDrafts.clearAll(); viewModelScope.launch { syncManager.logout() } }
     fun syncNow(done: (Result<Unit>) -> Unit = {}) { viewModelScope.launch { done(syncManager.syncNow()) } }
+    /** Runs in the view model's scope, so leaving the screen never cuts a sync short. */
+    fun refreshFromServer() { viewModelScope.launch { syncManager.refreshIfIdle() } }
     fun joinGroup(code: String, done: (Result<String>) -> Unit) { viewModelScope.launch { done(syncManager.joinGroup(code)) } }
     fun createGroupInvite(groupId: String, done: (Result<String>) -> Unit) { viewModelScope.launch { done(syncManager.createGroupInvite(groupId)) } }
     fun createAccountInvite(done: (Result<InviteResponse>) -> Unit) { viewModelScope.launch { done(syncManager.createAccountInvite()) } }
