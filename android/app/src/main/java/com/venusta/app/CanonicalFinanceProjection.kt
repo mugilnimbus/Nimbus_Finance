@@ -115,7 +115,8 @@ class CanonicalFinanceProjection {
                 tags = setOf(line.scope, line.type.name, factType.name).filter { it.isNotBlank() }.toSet(),
                 // Notes are searchable inside Finance but are never serialized to the model.
                 searchableTerms = setOf(line.note, line.paymentMethod, line.scope).filter { it.isNotBlank() }.map { it.take(120) }.toSet(),
-                evidenceRecordIds = listOf(canonicalId("record", recordKey))
+                evidenceRecordIds = listOf(canonicalId("record", recordKey)),
+                sourceRef = recordKey
             )
         }
     }

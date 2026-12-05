@@ -29,7 +29,11 @@ data class AssistantMessageEntity(
     val contentCiphertext: String,
     val deliveryState: String,
     val requestId: String? = null,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    /** The ledger record this message saved, as "KIND:id", so the chat can show and edit it later. */
+    val savedRecord: String? = null,
+    /** What Undo puts back for this message's change, encrypted; kept until the chat is cleared. */
+    val undoCiphertext: String? = null
 )
 
 @Entity(
@@ -92,6 +96,9 @@ interface AssistantDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun saveMessage(value: AssistantMessageEntity)
 
+    @Query("UPDATE assistant_messages SET undoCiphertext = :undoCiphertext WHERE id = :id")
+    fun updateUndo(id: String, undoCiphertext: String)
+
     @Query("SELECT * FROM assistant_messages WHERE conversationId = :conversationId ORDER BY createdAtMillis ASC")
     fun messages(conversationId: String): List<AssistantMessageEntity>
 
@@ -129,7 +136,7 @@ interface AssistantDao {
     fun deletePending(conversationId: String)
 }
 
-data class StoredAssistantMessage(val id: String, val role: String, val content: String, val state: String, val createdAtMillis: Long)
+data class StoredAssistantMessage(val id: String, val role: String, val content: String, val state: String, val createdAtMillis: Long, val savedRecord: String? = null, val undo: String? = null)
 data class StoredPendingConfirmation(val id: String, val conversationId: String, val commandId: String, val toolName: String, val argumentsJson: String, val preview: String, val expiresAtMillis: Long)
 
 data class AssistantJournalPostingDraft(
@@ -179,13 +186,14 @@ class AssistantLocalStore(context: Context) {
 
     fun latestConversationId(): String? = dao.latestOpenConversation()?.id
 
-    fun saveMessage(id: String, conversationId: String, role: String, content: String, state: String, requestId: String?, now: Long) {
-        dao.saveMessage(AssistantMessageEntity(id, conversationId, role, cipher.encrypt(content.take(20_000)), state, requestId, now))
+    fun saveMessage(id: String, conversationId: String, role: String, content: String, state: String, requestId: String?, now: Long, savedRecord: String? = null, undo: String? = null) {
+        dao.saveMessage(AssistantMessageEntity(id, conversationId, role, cipher.encrypt(content.take(20_000)), state, requestId, now, savedRecord, undo?.let(cipher::encrypt)))
         dao.latestOpenConversation()?.takeIf { it.id == conversationId }?.let { dao.saveConversation(it.copy(updatedAtMillis = now)) }
     }
 
     fun messages(conversationId: String): List<StoredAssistantMessage> = dao.messages(conversationId).map {
-        StoredAssistantMessage(it.id, it.role, cipher.decrypt(it.contentCiphertext), it.deliveryState, it.createdAtMillis)
+        StoredAssistantMessage(it.id, it.role, cipher.decrypt(it.contentCiphertext), it.deliveryState, it.createdAtMillis, it.savedRecord,
+            it.undoCiphertext?.let { value -> runCatching { cipher.decrypt(value) }.getOrNull() })
     }
 
     fun savePending(id: String, conversationId: String, commandId: String, toolName: String, argumentsJson: String, preview: String, expiresAt: Long, now: Long) {
@@ -201,6 +209,9 @@ class AssistantLocalStore(context: Context) {
     }
 
     fun setPendingState(id: String, state: String) = dao.updatePendingState(id, state)
+
+    /** Marks a message's change as undone, so its Undo button turns into "Undone". */
+    fun saveUndo(messageId: String, undo: String) = dao.updateUndo(messageId, cipher.encrypt(undo))
 
     fun closeAndClear(conversationId: String, now: Long) {
         database.runInTransaction {

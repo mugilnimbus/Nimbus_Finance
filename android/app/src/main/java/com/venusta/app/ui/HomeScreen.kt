@@ -1,5 +1,9 @@
 package com.venusta.app.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -155,6 +159,8 @@ fun HomeScreen(
     ) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                VenustaLogo(28.dp, contentDescription = "Venusta")
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         state.ownerName.takeIf { it.isNotBlank() && it != "You" }?.let { "Hello, $it" } ?: "Hello",
@@ -515,24 +521,7 @@ fun HomeScreen(
         if (state.homePanels.showSpendingChart) item {
             AppCard(Modifier.fillMaxWidth()) {
                 if (allExpenseCategories.isEmpty()) EmptyState("No spending yet", "Personal, expense-set, and shared-group spending will appear here.", "Add entry", onAdd)
-                else {
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val compact = maxWidth < 340.dp
-                        if (compact) {
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                DonutChart(allExpenseCategories, state.currencyCode, reportChartColors(), Modifier.size(142.dp).clickable { showSpendingDetails = true })
-                                Spacer(Modifier.height(16.dp))
-                                CategoryLegend(allExpenseCategories)
-                            }
-                        } else {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                DonutChart(allExpenseCategories, state.currencyCode, reportChartColors(), Modifier.size(142.dp).clickable { showSpendingDetails = true })
-                                Column(Modifier.weight(1f)) { CategoryLegend(allExpenseCategories) }
-                            }
-                        }
-                    }
-                    TextButton(onClick = { showSpendingDetails = true }, modifier = Modifier.align(Alignment.End)) { Text("View categories and transactions") }
-                }
+                else CategoryBreakdown(allExpenseCategories, state.currencyCode) { showSpendingDetails = true }
             }
         }
         item { Spacer(Modifier.height(72.dp)) }
@@ -597,12 +586,45 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Spending by category as one stacked bar and an aligned list: colour, name, amount, share.
+ * It lines up at any width, which a donut with a loose legend did not.
+ */
 @Composable
-private fun CategoryLegend(items: List<CategorySpend>) {
+private fun CategoryBreakdown(items: List<CategorySpend>, currency: String, onOpen: () -> Unit) {
+    val accents = VenustaVisuals.accents
+    val colors = reportChartColors()
     val total = items.sumOf { it.amount }.coerceAtLeast(1L)
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        items.take(6).forEach { item ->
-            Text("${item.category} • ${(item.amount * 100 / total)}%", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+    // Five named rows at most; the rest share one "Other" row in a neutral colour.
+    val shown = if (items.size <= 5) items else items.take(4) + CategorySpend("Other", items.drop(4).sumOf { it.amount })
+    val colorOf = { index: Int, item: CategorySpend -> if (item.category == "Other" && items.size > 5) accents.muted else colors[index % colors.size] }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(money(total, currency), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text("  spent", style = MaterialTheme.typography.bodyMedium, color = accents.muted, modifier = Modifier.padding(bottom = 3.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            shown.forEachIndexed { index, item ->
+                Box(Modifier.weight(item.amount.coerceAtLeast(1L).toFloat()).fillMaxHeight().background(colorOf(index, item)))
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        shown.forEachIndexed { index, item ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(colorOf(index, item), CircleShape))
+                Spacer(Modifier.width(12.dp))
+                Text(item.category, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(money(item.amount, currency), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${(item.amount * 100 / total)}%", style = MaterialTheme.typography.bodySmall, color = accents.muted,
+                    textAlign = TextAlign.End, modifier = Modifier.width(48.dp)
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Text("Categories and entries", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

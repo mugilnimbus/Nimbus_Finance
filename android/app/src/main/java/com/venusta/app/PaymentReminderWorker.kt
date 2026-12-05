@@ -61,7 +61,7 @@ class PaymentReminderWorker(context: Context, parameters: WorkerParameters) : Wo
     }
 
     private fun notification(title: String, text: String) = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-        .setSmallIcon(com.venusta.app.R.mipmap.ic_launcher)
+        .setSmallIcon(com.venusta.app.R.drawable.ic_stat_venusta)
         .setContentTitle(title)
         .setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))

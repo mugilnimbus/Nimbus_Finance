@@ -49,8 +49,10 @@ class FinanceAssistantSettingsStore(context: Context) {
         val shouldUpgradeOldDefault = promptVersion < PROMPT_CONTRACT_VERSION && storedPrompt?.let {
             it.contains("All propose tools only create") || it.contains("assistant_help(); search_entities") ||
                 it.contains("Never ask the user for start or end dates when a named period applies") ||
-                // A prompt from before propose_loan would steer loans into income.
-                (it.contains("propose_entry(") && !it.contains("propose_loan("))
+                // Every earlier default named propose_entry; the current one offers one add tool per entry kind.
+                it.contains("propose_entry(") ||
+                // The add-only default from before the assistant could edit, delete and change settings.
+                it.contains("You cannot change settings, edit or delete saved entries")
         } == true
         return FinanceAssistantSettings(
             systemPrompt = if (shouldUpgradeOldDefault) defaults.systemPrompt else storedPrompt
@@ -99,7 +101,7 @@ class FinanceAssistantSettingsStore(context: Context) {
     fun restoreDefaults(): FinanceAssistantSettings = FinanceAssistantSettings().also(::save)
 
     private companion object {
-        const val PROMPT_CONTRACT_VERSION = 3
+        const val PROMPT_CONTRACT_VERSION = 5
         const val CONTEXT_DEFAULT_VERSION = 2
         /** Earlier defaults; a phone still on one of them moves to the current default once. */
         private val OLD_CONTEXT_DEFAULTS = setOf(16_384, 4_096)

@@ -1,5 +1,15 @@
 package com.venusta.app.ui
 
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
@@ -381,44 +391,59 @@ internal fun InvestmentEntryEditorSheet(state: FinanceState, investment: Investm
     val amountMinor = parseMinor(amount)
     val valid = amountMinor?.let { it > 0 } == true && (type !in personalCrossingTypes || personalAccount != null) &&
         (type != InvestmentEntryType.BUSINESS_TRANSFER || (businessAccount != null && targetAccount != null && businessAccount != targetAccount))
-    ProtectedEntrySheet() {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.92f).navigationBarsPadding().imePadding().padding(horizontal = 20.dp)) {
-            EntryEditorHeader(if (existing == null) "New investment entry" else "Edit investment entry", draft, existing != null, onDismiss)
-            Spacer(Modifier.height(10.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                investmentEntryGroups.forEach { (heading, types) ->
-                    Text(heading, fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(types) { choice -> Pill(choice.label, type == choice, { type = choice; category = choice.label }) }
-                    }
+    val typeChoices = remember { investmentEntryGroups.flatMap { (group, types) -> types.map { PickerChoice(it.name, it.label, investmentTypeIcon(it), group) } } }
+    val businessChoices = remember(businessAccounts) { businessAccounts.map { PickerChoice(it.id, it.name, Icons.Default.AccountBalance, it.type.label) } }
+    ProtectedEntrySheet(onDismiss) {
+        EditorSheetContent(
+            draft = draft, editing = existing != null, onDismiss = onDismiss,
+            title = if (existing == null) investment.name else "Edit ${investment.name} entry",
+            actionLabel = when {
+                existing != null -> "Save changes"
+                amountMinor != null && amountMinor > 0 -> "Save ${money(amountMinor, state.currencyCode)}"
+                else -> "Save entry"
+            },
+            actionEnabled = valid,
+            onAction = { onSave(InvestmentEntryDraft(type, amountMinor!!, category, personalAccount, businessAccount, targetAccount, parseMinor(basis) ?: 0, parseMinor(principal) ?: 0, counterparty, date, note, attachments)) }
+        ) {
+            AmountHero(amount, { amount = it }, state.currencyCode, isError = amount.isNotBlank() && amountMinor?.let { it > 0 } != true, focusOnOpen = existing == null && amount.isBlank())
+            EditorHint(investmentEntryExplanation(type))
+            DetailsGroup {
+                ChoiceLine("Type", typeChoices, type.name, divider = false) { id ->
+                    val picked = InvestmentEntryType.valueOf(id)
+                    if (category.isBlank() || category == type.label) category = picked.label
+                    type = picked
                 }
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount") }, prefix = { Text("${state.currencyCode} ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(category, { category = it.take(80) }, label = { Text("Category") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (type in personalCrossingTypes) {
-                    Text("Personal account", fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) { items(state.financialAccounts.filter { it.active || it.id == personalAccount }) { account -> Pill(account.name, personalAccount == account.id, { personalAccount = account.id }) } }
+                    AccountLine(if (type == InvestmentEntryType.CONTRIBUTION || type == InvestmentEntryType.INVESTMENT_FEE) "Paid from" else "Received into", state.financialAccounts, personalAccount.orEmpty()) { personalAccount = it }
                 }
                 if (investment.kind == InvestmentKind.STARTUP && type !in setOf(InvestmentEntryType.INVESTMENT_SALE, InvestmentEntryType.INVESTMENT_FEE)) {
-                    Text(if (type == InvestmentEntryType.BUSINESS_TRANSFER) "From business account" else "Business account", fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) { items(businessAccounts) { account -> Pill(account.name, businessAccount == account.id, { businessAccount = account.id }) } }
+                    ChoiceLine(if (type == InvestmentEntryType.BUSINESS_TRANSFER) "From business" else "Business account", businessChoices, businessAccount) { businessAccount = it }
                 }
-                if (type == InvestmentEntryType.BUSINESS_TRANSFER) {
-                    Text("To business account", fontWeight = FontWeight.Bold)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) { items(businessAccounts) { account -> Pill(account.name, targetAccount == account.id, { targetAccount = account.id }) } }
-                }
-                if (type in setOf(InvestmentEntryType.INVESTMENT_SALE, InvestmentEntryType.CAPITAL_RETURN, InvestmentEntryType.ASSET_SALE)) OutlinedTextField(basis, { basis = it }, label = { Text("Cost basis disposed") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (type == InvestmentEntryType.BUSINESS_LOAN_PAYMENT) OutlinedTextField(principal, { principal = it }, label = { Text("Principal part") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(counterparty, { counterparty = it.take(120) }, label = { Text("Counterparty (optional)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())
-                AttachmentEditor(attachments, { attachments = it })
-                DateSelector("Entry date", date, { date = it })
-                Text(investmentEntryExplanation(type), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (type == InvestmentEntryType.BUSINESS_TRANSFER) ChoiceLine("To business", businessChoices, targetAccount) { targetAccount = it }
+                DateLine(date) { date = it }
             }
-            HorizontalDivider(); Spacer(Modifier.height(10.dp))
-            Button(onClick = { draft.save { onSave(InvestmentEntryDraft(type, amountMinor!!, category, personalAccount, businessAccount, targetAccount, parseMinor(basis) ?: 0, parseMinor(principal) ?: 0, counterparty, date, note, attachments)) } }, enabled = valid, modifier = Modifier.fillMaxWidth().height(54.dp)) { Text(if (existing == null) "Save entry" else "Save changes") }
-            Spacer(Modifier.height(8.dp))
+            DetailsGroup {
+                TextLine(Icons.Default.Category, "Category", category, { category = it.take(80) }, placeholder = type.label, divider = false)
+                if (type in setOf(InvestmentEntryType.INVESTMENT_SALE, InvestmentEntryType.CAPITAL_RETURN, InvestmentEntryType.ASSET_SALE)) {
+                    MoneyLine(Icons.Default.Calculate, "Cost basis sold", basis, { basis = it }, state.currencyCode)
+                }
+                if (type == InvestmentEntryType.BUSINESS_LOAN_PAYMENT) MoneyLine(Icons.Default.AccountBalance, "Principal", principal, { principal = it }, state.currencyCode)
+                TextLine(Icons.Default.Person, "With", counterparty, { counterparty = it.take(120) }, placeholder = "Optional")
+                NoteLine(note, { note = it })
+                FilesLine(attachments) { attachments = it }
+            }
         }
     }
+}
+
+private fun investmentTypeIcon(type: InvestmentEntryType) = when (type) {
+    InvestmentEntryType.CONTRIBUTION -> Icons.AutoMirrored.Filled.TrendingUp
+    InvestmentEntryType.DIVIDEND, InvestmentEntryType.OWNER_SALARY, InvestmentEntryType.CAPITAL_RETURN, InvestmentEntryType.INVESTMENT_SALE -> Icons.Default.Payments
+    InvestmentEntryType.INVESTMENT_FEE, InvestmentEntryType.OPERATING_EXPENSE -> Icons.Default.ReceiptLong
+    InvestmentEntryType.OPERATING_INCOME -> Icons.Default.Storefront
+    InvestmentEntryType.ASSET_PURCHASE, InvestmentEntryType.ASSET_SALE -> Icons.Default.Inventory2
+    InvestmentEntryType.BUSINESS_LOAN_RECEIVED, InvestmentEntryType.BUSINESS_LOAN_PAYMENT -> Icons.Default.AccountBalance
+    InvestmentEntryType.BUSINESS_TRANSFER -> Icons.Default.SwapHoriz
 }
 
 private fun investmentEntryExplanation(type: InvestmentEntryType): String = when (type) {

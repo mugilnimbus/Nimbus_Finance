@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import com.venusta.app.sync.ApiException
 import com.venusta.app.sync.SessionStore
+import com.venusta.app.sync.SyncManager
 import com.venusta.app.sync.normalizeServerBaseUrl
+import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
@@ -24,7 +26,8 @@ data class RemoteInferenceStatus(
 )
 
 class RemoteResponsesClient(context: Context) {
-    private val sessions = SessionStore(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val sessions = SessionStore(appContext)
     @Volatile private var cachedStatus: RemoteInferenceStatus? = null
     @Volatile private var cachedStatusAtMillis: Long = 0
 
@@ -79,7 +82,8 @@ class RemoteResponsesClient(context: Context) {
     private fun credentials(): RemoteCredentials {
         val session = sessions.load() ?: error("Sign in to your private Venusta server before using server inference")
         val baseUrl = normalizeServerBaseUrl(sessions.serverUrl, BuildConfig.DEBUG)
-        return RemoteCredentials(baseUrl, session.accessToken)
+        // Sync and chat share one refresh, because the server replaces the refresh token on each use.
+        return RemoteCredentials(baseUrl, session.accessToken) { rejected -> SyncManager.get(appContext).refreshAccessToken(rejected) }
     }
 
     private suspend fun request(
@@ -89,15 +93,25 @@ class RemoteResponsesClient(context: Context) {
         body: String?,
         connectTimeout: Int,
         readTimeout: Int
+    ): String = credentials.call { token -> requestOnce(method, path, credentials.baseUrl, token, body, connectTimeout, readTimeout) }
+
+    private suspend fun requestOnce(
+        method: String,
+        path: String,
+        baseUrl: String,
+        token: String,
+        body: String?,
+        connectTimeout: Int,
+        readTimeout: Int
     ): String = withContext(Dispatchers.IO) {
         val bytes = body?.encodeToByteArray()
-        val connection = (URL(credentials.baseUrl + path).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(baseUrl + path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             instanceFollowRedirects = false
             this.connectTimeout = connectTimeout
             this.readTimeout = readTimeout
             setRequestProperty("Accept", "application/json")
-            setRequestProperty("Authorization", "Bearer ${credentials.accessToken}")
+            setRequestProperty("Authorization", "Bearer $token")
             if (bytes != null) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
@@ -117,7 +131,25 @@ class RemoteResponsesClient(context: Context) {
     }
 }
 
-private data class RemoteCredentials(val baseUrl: String, val accessToken: String)
+/** The server address and access token. The token is renewed in place when the server says it expired. */
+private class RemoteCredentials(val baseUrl: String, @Volatile var accessToken: String, private val renew: suspend (String) -> String) {
+    suspend fun <T> call(block: suspend (String) -> T): T =
+        withRenewedTokenOn401({ accessToken }, { rejected -> renew(rejected).also { accessToken = it } }, block)
+}
+
+/**
+ * Runs [call] with the current access token. Access tokens expire after a short time; when the server
+ * answers 401, the token is renewed once and the call runs again. Any other error passes through.
+ */
+internal suspend fun <T> withRenewedTokenOn401(token: () -> String, renew: suspend (String) -> String, call: suspend (String) -> T): T {
+    val first = token()
+    return try {
+        call(first)
+    } catch (error: ApiException) {
+        if (error.statusCode != 401) throw error
+        call(renew(first))
+    }
+}
 
 private class RemoteResponsesSession(
     private val credentials: RemoteCredentials,
@@ -157,27 +189,10 @@ private class RemoteResponsesSession(
         var firstTokenAt = 0L
         val accumulated = StringBuilder()
         var completed: JSONObject? = null
-        val connection = (URL(credentials.baseUrl + "/v1/responses").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            instanceFollowRedirects = false
-            connectTimeout = 3_000
-            readTimeout = 180_000
-            setRequestProperty("Accept", "text/event-stream")
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Authorization", "Bearer ${credentials.accessToken}")
-            setRequestProperty("X-Venusta-Session-Id", sessionId)
-            doOutput = true
-            setFixedLengthStreamingMode(bytes.size)
-            outputStream.use { it.write(bytes) }
-        }
-        activeConnection = connection
-        val cancellation = currentCoroutineContext().job.invokeOnCompletion { connection.disconnect() }
+        var cancellation: DisposableHandle? = null
+        // A 401 arrives before any text streams, so trying again with a renewed token is safe.
+        val connection = credentials.call { token -> openStream(token, bytes) { cancellation = it } }
         try {
-            val status = connection.responseCode
-            if (status !in 200..299) {
-                val raw = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                throw ApiException(status, remoteError(raw, status))
-            }
             val data = StringBuilder()
             connection.inputStream.bufferedReader().use { reader ->
                 while (true) {
@@ -234,7 +249,8 @@ private class RemoteResponsesSession(
                 text = text,
                 usage = AiInferenceUsage(
                     modelId = response.optString("model", config.modelId ?: "gemma-4-e2b-it"),
-                    modelName = "Gemma 4 E2B",
+                    // The server picks its own model; telemetry does not reveal which (docs/architecture/SECURITY_PRIVACY_AND_RECOVERY.md).
+                    modelName = "Private server model",
                     backend = "Private server · OpenAI Responses",
                     promptTokens = inputTokens,
                     cachedPromptTokens = cachedTokens,
@@ -253,10 +269,43 @@ private class RemoteResponsesSession(
                 )
             )
         } finally {
-            cancellation.dispose()
+            cancellation?.dispose()
             activeConnection = null
             connection.disconnect()
         }
+    }
+
+    /** Opens the response stream and waits for its status; an error status is thrown as [ApiException]. */
+    private suspend fun openStream(token: String, bytes: ByteArray, onCancellation: (DisposableHandle) -> Unit): HttpURLConnection {
+        val connection = (URL(credentials.baseUrl + "/v1/responses").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            instanceFollowRedirects = false
+            connectTimeout = 3_000
+            readTimeout = 180_000
+            // Errors come back as JSON; without it the server can only answer 406 Not Acceptable.
+            setRequestProperty("Accept", "text/event-stream, application/json")
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("X-Venusta-Session-Id", sessionId)
+            doOutput = true
+            setFixedLengthStreamingMode(bytes.size)
+            outputStream.use { it.write(bytes) }
+        }
+        activeConnection = connection
+        // Stop waiting for the server as soon as the user cancels.
+        val cancellation = currentCoroutineContext().job.invokeOnCompletion { connection.disconnect() }
+        val status = try {
+            connection.responseCode
+        } catch (error: Throwable) {
+            cancellation.dispose(); connection.disconnect(); throw error
+        }
+        if (status !in 200..299) {
+            val raw = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            cancellation.dispose(); connection.disconnect()
+            throw ApiException(status, remoteError(raw, status))
+        }
+        onCancellation(cancellation)
+        return connection
     }
 
     override suspend fun close() {

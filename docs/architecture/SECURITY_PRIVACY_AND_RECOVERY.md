@@ -45,7 +45,7 @@ The backup job follows a fail-closed sequence:
 6. `.last-success-epoch` drives container and operator health; `.last-error` records failures.
 7. Verified backups are retained outside the PostgreSQL volume for 30 days by default.
 
-`scripts/restore-drill.ps1` decrypts the newest verified backup into an isolated randomly credentialed PostgreSQL container, restores it, checks expected tables and row counts, and removes the temporary container. `scripts/copy-verified-backup.ps1` verifies and copies the newest encrypted artifact and sidecars outside the repository without copying the passphrase.
+`venusta.py restore-drill` decrypts the newest verified backup into an isolated, randomly credentialed container of the project's own PostgreSQL image, restores it, checks expected tables and row counts, and removes the temporary container. `venusta.py copy-backup` verifies and copies the newest encrypted artifact and sidecars outside the repository without copying the passphrase.
 
 A fresh deployment must pass an isolated restore drill before its backups are relied on. This release preparation does not claim a live-data restore test.
 
@@ -63,8 +63,8 @@ Container vulnerability status must be assessed against the exact deployment ima
 ## Observability without financial leakage
 
 - `/health/live` and `/health/ready` expose status, server version, source revision, build time, and schema version only.
-- `scripts/server-status.ps1` shows container state, local readiness, private address, verified backup name/size/age, and the last backup error.
-- Finance assistant session telemetry shows prompt, cached-input, output and total tokens plus context use. It does not expose server model/backend identity, hardware, request internals, timing details or hidden model reasoning.
+- `venusta.py status` shows container state, local readiness, private address, verified backup name/size/age, and the last backup error.
+- Finance assistant session telemetry shows prompt, cached-input, output and total tokens plus context use. On the private server it shows "Private server model" and does not expose server model/backend identity, hardware, request internals, timing details or hidden model reasoning.
 - Application logs must not include passwords, tokens, administrator keys, backup passphrases, raw finance payloads, OCR text, attachment contents, or complete chat prompts.
 
 ## Deliberately gated work

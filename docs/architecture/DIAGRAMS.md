@@ -187,7 +187,7 @@ flowchart TD
 sequenceDiagram
     autonumber
     actor Owner
-    participant Helper as open-dashboard.ps1
+    participant Helper as venusta.py dashboard
     participant API as Ktor API
     participant Browser as Admin Dashboard
     actor Friend
@@ -703,7 +703,7 @@ flowchart TB
     Contract --> Objects["Encrypted attachment objects\n+ relational metadata"]
     RoomNow --> Projection["In-memory canonical facts"]
     Projection --> Query["Deterministic query engine"]
-    Query --> Assistant["Seven read tools + propose_entry"]
+    Query --> Assistant["Read tools + confirmed change tools"]
     Tables --> Gates{"Count/hash parity\ncalculation parity\nrollback + restore\noffline replay\nphysical phone"}
     Journal --> Gates
     Objects --> Gates

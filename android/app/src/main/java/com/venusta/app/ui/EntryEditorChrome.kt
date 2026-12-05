@@ -1,5 +1,8 @@
 package com.venusta.app.ui
 
+import androidx.compose.runtime.getValue
+
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,46 +25,44 @@ internal val LocalEntryDraftStore = staticCompositionLocalOf<EntryDraftStore> {
 internal fun rememberEntryDraft(form: String, recordId: String? = null, parentId: String? = null): EntryDraft =
     LocalEntryDraftStore.current.open(EntryDraftKey(form, recordId, parentId))
 
-/** Only explicit Close/Save removes a form; scrim taps, Back and downward drags cannot. */
+/**
+ * An editor sheet. Swipe down, Back and the close button all close it the same way:
+ * the draft stays, so nothing typed is lost, and only Save or Clear removes it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProtectedEntrySheet(content: @Composable ColumnScope.() -> Unit) {
+internal fun ProtectedEntrySheet(onDismiss: () -> Unit, locked: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    // While [locked] (a scan is running), swipe and Back leave the sheet open.
+    val isLocked by androidx.compose.runtime.rememberUpdatedState(locked)
     ModalBottomSheet(
-        onDismissRequest = {},
+        onDismissRequest = { if (!isLocked) onDismiss() },
         sheetState = rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
-            confirmValueChange = { it != SheetValue.Hidden }
+            confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || !isLocked }
         ),
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
-        dragHandle = null,
-        content = content
-    )
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = com.venusta.app.ui.theme.VenustaVisuals.accents.background
+    ) {
+        // The same aurora as the main screens, so an editor feels like part of the app.
+        Box {
+            AuroraBackground(Modifier.matchParentSize())
+            Column(content = content)
+        }
+    }
 }
 
 @Composable
 internal fun EntryEditorHeader(title: String, draft: EntryDraft, editing: Boolean, onClose: () -> Unit, enabled: Boolean = true) {
-    var confirmingReset by remember(draft) { mutableStateOf(false) }
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            IconButton(onClick = onClose, enabled = enabled) { Icon(Icons.Default.Close, "Close and keep draft") }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Draft kept while app is running", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            TextButton(onClick = { confirmingReset = true }, enabled = enabled) { Text(if (editing) "Reset" else "Clear all") }
-        }
+    // One tap clears; Undo stays for a few seconds instead of a confirmation dialog.
+    var cleared by remember { mutableStateOf<EntryDraft?>(null) }
+    LaunchedEffect(cleared) { if (cleared != null) { kotlinx.coroutines.delay(5_000); cleared = null } }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        val undo = cleared
+        if (undo != null) TextButton(onClick = { undo.restore(); cleared = null }, enabled = enabled) { Text("Undo") }
+        else TextButton(onClick = { cleared = draft; draft.clear() }, enabled = enabled) { Text(if (editing) "Reset" else "Clear") }
+        IconButton(onClick = onClose, enabled = enabled) { Icon(Icons.Default.Close, "Close and keep draft") }
     }
-    if (confirmingReset) AlertDialog(
-        onDismissRequest = { confirmingReset = false },
-        title = { Text(if (editing) "Reset changes?" else "Clear this draft?") },
-        text = { Text(if (editing) "Restore this form to its saved values. No saved entry will be changed."
-            else "Clear the information entered in this form and return to its defaults. Other drafts are kept.") },
-        confirmButton = { TextButton(onClick = { confirmingReset = false; draft.clear() }) {
-            Text(if (editing) "Reset" else "Clear all")
-        } },
-        dismissButton = { TextButton(onClick = { confirmingReset = false }) { Text("Keep editing") } }
-    )
 }
 
 @Composable

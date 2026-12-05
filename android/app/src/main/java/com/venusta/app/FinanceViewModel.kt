@@ -22,7 +22,9 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
     val state: StateFlow<FinanceState> = repository.state
     val localDataError: StateFlow<String?> = repository.localDataError
     val syncState: StateFlow<SyncUiState> = syncManager.uiState
-    private val assistant = FinanceAssistantController(application, viewModelScope, repository)
+    private val assistant = FinanceAssistantController(application, viewModelScope, repository).also { controller ->
+        controller.settingApplier = { key, value -> applyAssistantSetting(key, value) }
+    }
     val assistantState: StateFlow<AssistantUiState> = assistant.state
 
     fun sendAssistantMessage(text: String, screen: String) = assistant.send(text, screen, state.value)
@@ -30,11 +32,14 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
      * Saves the entry the assistant prepared, through the same checks as a manual entry.
      * The account must still exist; a photo entry keeps its image as the attachment.
      */
-    fun confirmAssistantAction() {
-        val draft = assistant.state.value.entryDraft ?: return
-        if (!draft.canSaveDirectly) return assistant.entrySaved(draft, false, "Open Review to check the highlighted details.")
+    fun confirmAssistantAction(draftId: String) {
+        val draft = assistant.state.value.entryDrafts.firstOrNull { it.id == draftId } ?: return
+        // The ledger before this save, so the chat can keep exactly what changed for Undo.
+        val ledgerBefore = state.value
+        draft.change?.let { return applyAssistantChange(ledgerBefore, draft, it.command) }
+        if (!draft.canSaveDirectly) return assistant.entrySaved(ledgerBefore, draft, false, "Open Review to check the highlighted details.")
         if (state.value.financialAccounts.none { it.id == draft.accountId && it.active }) {
-            return assistant.entrySaved(draft, false, "The account ${draft.accountName} is no longer active.")
+            return assistant.entrySaved(ledgerBefore, draft, false, "The account ${draft.accountName} is no longer active.")
         }
         draft.loan?.let { loan ->
             val before = state.value.loans.size
@@ -47,7 +52,38 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                 firstDueDate = loan.dueDate, reminderDaysBefore = 1, customRepayments = emptyList()
             )
             val created = state.value.loans.firstOrNull { it.id !in known }
-            return assistant.entrySaved(draft, state.value.loans.size > before, record = created?.let { SavedRecordRef(SavedRecordKind.LOAN, it.id) }, currencyCode = state.value.currencyCode)
+            return assistant.entrySaved(ledgerBefore, draft, state.value.loans.size > before, record = created?.let { SavedRecordRef(SavedRecordKind.LOAN, it.id) }, currencyCode = state.value.currencyCode)
+        }
+        if (draft.kind == AssistantEntryKind.TRANSFER) {
+            if (state.value.financialAccounts.none { it.id == draft.toAccountId && it.active }) {
+                return assistant.entrySaved(ledgerBefore, draft, false, "The account ${draft.toAccountName} is no longer active.")
+            }
+            val id = java.util.UUID.randomUUID().toString()
+            saveTransfer(id, draft.amountMinor, draft.accountId, draft.toAccountId, draft.date, draft.note)
+            val saved = state.value.transfers.any { it.id == id }
+            return assistant.entrySaved(ledgerBefore, draft, saved, record = SavedRecordRef(SavedRecordKind.TRANSFER, id).takeIf { saved }, currencyCode = state.value.currencyCode)
+        }
+        draft.loanPayment?.let { terms ->
+            val loan = state.value.loans.firstOrNull { it.id == terms.loanId }
+                ?: return assistant.entrySaved(ledgerBefore, draft, false, "The loan with ${terms.counterparty} no longer exists.")
+            // Principal first; anything above the outstanding principal is interest.
+            val principal = minOf(draft.amountMinor, loanOutstanding(loan, state.value))
+            val id = java.util.UUID.randomUUID().toString()
+            saveLoanPayment(loan.id, id, draft.amountMinor, principal, draft.amountMinor - principal, draft.accountId, draft.date, draft.note)
+            val saved = state.value.loanPayments.any { it.id == id }
+            return assistant.entrySaved(ledgerBefore, draft, saved, if (saved) "" else "Check the amount and date against the loan in Review.",
+                record = SavedRecordRef(SavedRecordKind.LOAN_PAYMENT, id).takeIf { saved }, currencyCode = state.value.currencyCode)
+        }
+        draft.investment?.let { terms ->
+            val investmentId = terms.investmentId ?: java.util.UUID.randomUUID().toString().also { newId ->
+                saveInvestment(newId, terms.name, InvestmentKind.PASSIVE, 10_000, draft.date, "")
+            }
+            if (state.value.investments.none { it.id == investmentId }) return assistant.entrySaved(ledgerBefore, draft, false, "The investment ${terms.name} could not be saved.")
+            val id = java.util.UUID.randomUUID().toString()
+            saveInvestmentEntry(id, investmentId, InvestmentEntryType.CONTRIBUTION, draft.amountMinor, InvestmentEntryType.CONTRIBUTION.label,
+                draft.accountId, null, null, 0, 0, "", draft.date, draft.note)
+            val saved = state.value.investmentEntries.any { it.id == id }
+            return assistant.entrySaved(ledgerBefore, draft, saved, record = SavedRecordRef(SavedRecordKind.INVESTMENT_ENTRY, id).takeIf { saved }, currencyCode = state.value.currencyCode)
         }
         viewModelScope.launch {
             when (draft.source) {
@@ -59,7 +95,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                         date = draft.date, note = draft.note, paymentMethod = draft.paymentMethod
                     )
                     val created = state.value.transactions.firstOrNull { it.id !in known }
-                    assistant.entrySaved(draft, state.value.transactions.size > before, record = created?.let { SavedRecordRef(SavedRecordKind.TRANSACTION, it.id) }, currencyCode = state.value.currencyCode)
+                    assistant.entrySaved(ledgerBefore, draft, state.value.transactions.size > before, record = created?.let { SavedRecordRef(SavedRecordKind.TRANSACTION, it.id) }, currencyCode = state.value.currencyCode)
                 }
                 AssistantEntrySource.PHOTO -> {
                     val attachment = draft.imageUri?.let { com.venusta.app.ui.readAttachment(getApplication(), it).getOrNull() }
@@ -69,7 +105,7 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
                     )
                     val created = state.value.transactions.firstOrNull { it.id !in known }
                     assistant.entrySaved(
-                        draft, count > 0, if (count > 0 && draft.imageUri != null && attachment == null) "The photo was not attached." else "",
+                        ledgerBefore, draft, count > 0, if (count > 0 && draft.imageUri != null && attachment == null) "The photo was not attached." else "",
                         record = created?.let { SavedRecordRef(SavedRecordKind.TRANSACTION, it.id) }, currencyCode = state.value.currencyCode
                     )
                 }
@@ -77,20 +113,116 @@ class FinanceViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Runs a change card through the app's own save or delete, with all their checks and side effects. */
+    private fun applyAssistantChange(before: FinanceState, draft: AssistantEntryDraft, command: LedgerCommand) {
+        when (command) {
+            is LedgerCommand.SaveTransaction -> command.item.let { t ->
+                saveTransaction(t.id, t.amountMinor, t.type, t.category, t.account, LocalDate.ofEpochDay(t.epochDay), t.note, t.expenseSetId, t.attachments, t.lineItems, t.minuteOfDay, t.paymentMethod)
+            }
+            is LedgerCommand.SaveTransfer -> command.item.let { saveTransfer(it.id, it.amountMinor, it.fromAccount, it.toAccount, LocalDate.ofEpochDay(it.epochDay), it.note) }
+            is LedgerCommand.SaveLoanPayment -> command.item.let {
+                saveLoanPayment(it.loanId, it.id, it.amountMinor, it.principalMinor, it.interestMinor, it.account, LocalDate.ofEpochDay(it.epochDay), it.note, it.scheduledDueEpochDay)
+            }
+            is LedgerCommand.SaveLoanDetails -> command.item.let { loan ->
+                if (state.value.loans.none { it.id == loan.id }) return assistant.entrySaved(null, draft, false, "That loan no longer exists.")
+                repository.update(listOf(FinanceRepository.upsert("LOAN", loan.id, "PERSONAL", "SELF", json.encodeToString(loan)))) { current ->
+                    current.copy(loans = current.loans.map { if (it.id == loan.id) loan else it })
+                }
+                syncManager.schedule()
+            }
+            is LedgerCommand.SaveInvestmentEntry -> command.item.let {
+                saveInvestmentEntry(it.id, it.investmentId, it.type, it.amountMinor, it.category, it.personalAccountId, it.investmentAccountId, it.toInvestmentAccountId,
+                    it.basisMinor, it.principalMinor, it.counterparty, LocalDate.ofEpochDay(it.epochDay), it.note, it.attachments)
+            }
+            is LedgerCommand.SaveSharedEntry -> command.item.let {
+                saveSharedEntry(command.groupId, it.id, it.title, it.amountMinor, it.type, it.category, it.account, it.paidBy, it.participants, LocalDate.ofEpochDay(it.epochDay), it.note, it.attachments)
+            }
+            is LedgerCommand.SaveSettlement -> command.item.let { saveSettlement(command.groupId, it.id, it.from, it.to, it.amountMinor, LocalDate.ofEpochDay(it.epochDay), it.account) }
+            is LedgerCommand.SaveSchedule -> command.item.let {
+                saveScheduledPayment(it.id, it.title, it.amountMinor, it.category, it.account, LocalDate.ofEpochDay(it.startEpochDay), it.intervalCount, it.intervalUnit, it.reminderDaysBefore, it.note, it.active)
+            }
+            is LedgerCommand.SaveBudget -> saveBudget(command.originalCategory, command.item.category, command.item.monthlyLimitMinor)
+            is LedgerCommand.Delete -> deleteByRef(command.ref)
+        }
+        val changed = LedgerRecords.diff(before, state.value).isNotEmpty()
+        assistant.entrySaved(before, draft, changed, if (changed) "" else "Nothing changed; the entry may have been edited or removed meanwhile.")
+    }
+
+    /** Deletes the record a read-tool ref points to, through the screen's own delete. */
+    private fun deleteByRef(ref: String) {
+        val key = ref.substringAfter(':')
+        when (ref.substringBefore(':')) {
+            "personal" -> deleteTransaction(key)
+            "transfer" -> deleteTransfer(key)
+            "loan" -> deleteLoan(key)
+            "loan-payment" -> deleteLoanPayment(key)
+            "investment" -> deleteInvestmentEntry(key)
+            "group" -> deleteSharedEntry(key.substringBefore(':'), key.substringAfter(':'))
+            "settlement" -> deleteSettlement(key.substringBefore(':'), key.substringAfter(':'))
+            "schedule" -> deleteScheduledPayment(key)
+            "budget" -> deleteBudget(key)
+        }
+    }
+
+    /** A basic setting the assistant changed, in the words of [AssistantSettings]. */
+    private fun applyAssistantSetting(key: String, value: String): Boolean {
+        fun panels(change: HomePanelPreferences.(Boolean) -> HomePanelPreferences) = updateHomePanels(state.value.homePanels.change(value == "on"))
+        when (key) {
+            "name" -> updateOwnerName(value)
+            "currency" -> return updateCurrency(value)
+            "color" -> AppColorTheme.entries.firstOrNull { it.name.equals(value, true) }?.let(::updateColorTheme) ?: return false
+            "mode" -> updateBaseTheme(when (value) { "light" -> AppBaseTheme.LIGHT; "dark" -> AppBaseTheme.DARK; else -> AppBaseTheme.SYSTEM })
+            "month_start" -> updateMonthStartDay(value.toIntOrNull() ?: return false)
+            "scan_mode" -> updateInvoiceScanMode(if (value == "vision") InvoiceScanMode.LOCAL_VISION_AI else InvoiceScanMode.ENHANCED_OCR)
+            "cash_needed" -> panels { copy(showCashRequirement = it) }
+            "upcoming" -> panels { copy(showUpcomingPayments = it) }
+            "investments" -> panels { copy(showInvestments = it) }
+            "balances" -> panels { copy(showAccountBalances = it) }
+            "credit_cards" -> panels { copy(showCreditCards = it) }
+            "loans" -> panels { copy(showLoans = it) }
+            "subscriptions" -> panels { copy(showSubscriptions = it) }
+            "budgets" -> panels { copy(showCurrentCycleBudgets = it) }
+            "spending_chart" -> panels { copy(showSpendingChart = it) }
+            else -> return false
+        }
+        return AssistantSettings.current(state.value, key) == value
+    }
+
+    /**
+     * Puts back what an assistant change replaced. It refuses when a record or setting changed again
+     * since, so Undo never wipes out a later edit.
+     */
+    fun undoAssistantChange(messageId: String) {
+        val undo = assistant.undoFor(messageId)?.takeIf { !it.undone } ?: return
+        val key = undo.settingKey
+        if (key != null) {
+            if (AssistantSettings.current(state.value, key) != undo.settingAfter) {
+                return assistant.undoFailed("Undo skipped: ${AssistantSettings.label(key)} was changed again after this.")
+            }
+            if (!applyAssistantSetting(key, undo.settingBefore ?: return)) return assistant.undoFailed("Venusta could not undo this setting.")
+        } else {
+            val restore = LedgerRecords.restore(undo.records, state.value)
+                ?: return assistant.undoFailed("Undo skipped: this entry was changed again after this, and Undo would overwrite that. Change it in the app instead.")
+            repository.update(restore.operations, restore.transform)
+            syncManager.schedule()
+        }
+        assistant.markUndone(messageId)
+    }
+
     /** The assistant reads an invoice photo and prepares an entry card. */
     fun scanAssistantPhoto(uri: android.net.Uri) = assistant.scanPhoto(uri, state.value, state.value.invoiceScanMode)
 
     /** The user corrected the entry on the full review screen and saved it there. */
-    fun assistantDraftReviewed(detail: String? = null) {
-        val draft = assistant.state.value.entryDraft ?: return
-        assistant.entrySaved(draft, true, listOfNotNull("Saved after your review.", detail).joinToString(" "))
+    fun assistantDraftReviewed(draftId: String, detail: String? = null) {
+        val draft = assistant.state.value.entryDrafts.firstOrNull { it.id == draftId } ?: return
+        assistant.entrySaved(null, draft, true, listOfNotNull("Saved after your review.", detail).joinToString(" "))
     }
 
-    fun changeAssistantDraftAccount(accountId: String) {
+    fun changeAssistantDraftAccount(draftId: String, accountId: String) {
         val account = state.value.financialAccounts.firstOrNull { it.id == accountId && it.active } ?: return
-        assistant.changeDraftAccount(account.id, account.name)
+        assistant.changeDraftAccount(draftId, account.id, account.name)
     }
-    fun cancelAssistantAction() = assistant.cancelPending()
+    fun cancelAssistantAction(draftId: String? = null) = assistant.cancelPending(draftId)
     fun clearAssistantConversation() = assistant.clearConversation()
     fun refreshAssistantRuntime() = assistant.refreshRuntimeStatus()
     fun testAssistantServer() = assistant.testRemoteInference()

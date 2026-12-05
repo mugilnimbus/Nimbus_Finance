@@ -31,13 +31,25 @@ data class AssistantUiMessage(
     val role: AssistantMessageRole,
     val text: String,
     val authoritative: Boolean = false,
-    /** The record this message saved, so the chat can open it for editing. Kept only for this app run. */
-    val saved: SavedRecordRef? = null
+    /** The record this message saved; the chat shows it as a card that opens the record for editing. */
+    val saved: SavedRecordRef? = null,
+    /** What Undo puts back for the change this message reports, until the chat is cleared. */
+    val undo: AssistantUndo? = null
 )
 
-enum class SavedRecordKind { TRANSACTION, LOAN }
+enum class SavedRecordKind { TRANSACTION, LOAN, TRANSFER, LOAN_PAYMENT, INVESTMENT_ENTRY }
 
-data class SavedRecordRef(val kind: SavedRecordKind, val id: String)
+data class SavedRecordRef(val kind: SavedRecordKind, val id: String) {
+    /** Stored form, "KIND:id". */
+    fun encode(): String = "${kind.name}:$id"
+
+    companion object {
+        fun decode(value: String?): SavedRecordRef? {
+            val kind = value?.substringBefore(':', "")?.let { name -> SavedRecordKind.entries.firstOrNull { it.name == name } } ?: return null
+            return value.substringAfter(':').takeIf { it.isNotBlank() }?.let { SavedRecordRef(kind, it) }
+        }
+    }
+}
 
 data class AssistantUiState(
     val conversationId: String = "",
@@ -49,8 +61,8 @@ data class AssistantUiState(
     val remoteStatus: RemoteInferenceStatus? = null,
     val remoteStatusError: String? = null,
     val pending: StoredPendingConfirmation? = null,
-    /** An entry prepared by the assistant, waiting for the user's Save. */
-    val entryDraft: AssistantEntryDraft? = null,
+    /** Entries prepared by the assistant, one card each, waiting for the user's Save. */
+    val entryDrafts: List<AssistantEntryDraft> = emptyList(),
     /** A plain progress line, such as the invoice scan stage. Model output never goes here. */
     val progressLabel: String = "",
     val error: String? = null,
@@ -118,6 +130,9 @@ class FinanceAssistantController(
     private var overviewSent: String? = null
     private var activeJob: Job? = null
 
+    /** Applies a basic app setting for the assistant; the ViewModel sets it, since it owns the setters. */
+    var settingApplier: ((key: String, value: String) -> Boolean)? = null
+
     init {
         scope.launch(Dispatchers.IO) {
             val id = store.latestConversationId() ?: UUID.randomUUID().toString().also {
@@ -129,7 +144,7 @@ class FinanceAssistantController(
                     "ASSISTANT" -> AssistantMessageRole.ASSISTANT
                     else -> null
                 } ?: return@mapNotNull null
-                AssistantUiMessage(stored.id, role, stored.content, stored.state == "AUTHORITATIVE")
+                AssistantUiMessage(stored.id, role, stored.content, stored.state == "AUTHORITATIVE", SavedRecordRef.decode(stored.savedRecord), AssistantUndo.decode(stored.undo))
             }
             // Confirmations from older builds used a different command path. Retire them;
             // entries prepared now live only in memory until the user taps Save.
@@ -223,36 +238,66 @@ class FinanceAssistantController(
         }
     }
 
-    /** The ViewModel saves the draft through the normal Finance checks, then reports here. */
-    fun entrySaved(draft: AssistantEntryDraft, saved: Boolean, detail: String = "", record: SavedRecordRef? = null, currencyCode: String = "") {
-        if (_state.value.entryDraft?.id != draft.id) return
-        _state.value = _state.value.copy(entryDraft = if (saved) null else draft)
+    /**
+     * The ViewModel saves the draft through the normal Finance checks, then reports here. With the ledger
+     * [before] the save, the message keeps exactly what changed, so Undo can put it back later.
+     */
+    fun entrySaved(before: com.venusta.app.data.FinanceState?, draft: AssistantEntryDraft, saved: Boolean, detail: String = "", record: SavedRecordRef? = null, currencyCode: String = "") {
+        if (_state.value.entryDrafts.none { it.id == draft.id }) return
+        if (saved) _state.value = _state.value.copy(entryDrafts = _state.value.entryDrafts.filterNot { it.id == draft.id })
+        val changes = if (saved && before != null) LedgerRecords.diff(before, repository.state.value) else emptyList()
         scope.launch {
-            addAssistantMessage(
-                when {
-                    saved && record != null -> savedSummary(draft) { money(it, currencyCode) } + detail.let { if (it.isBlank()) "" else " $it" }
-                    saved -> "Saved to your ledger." + detail.let { if (it.isBlank()) "" else " $it" }
-                    else -> "Venusta could not save this entry. ${detail.ifBlank { "Open Review to correct it." }}"
-                },
-                authoritative = saved,
-                saved = record
-            )
+            val text = when {
+                saved && draft.change != null -> draft.change.doneText() + detail.let { if (it.isBlank()) "" else " $it" }
+                saved && record != null -> savedSummary(draft) { money(it, currencyCode) } + detail.let { if (it.isBlank()) "" else " $it" }
+                saved -> "Saved to your ledger." + detail.let { if (it.isBlank()) "" else " $it" }
+                draft.change != null -> "Venusta could not make this change. ${detail.ifBlank { "Check it in the app." }}"
+                else -> "Venusta could not save this entry. ${detail.ifBlank { "Open Review to correct it." }}"
+            }
+            addAssistantMessage(text, authoritative = saved, saved = record, undo = changes.takeIf { it.isNotEmpty() }?.let { AssistantUndo(text, records = it) })
         }
     }
 
-    /** The user picked another account on the card. Finance checks it again on Save. */
-    fun changeDraftAccount(accountId: String, accountName: String) {
-        val draft = _state.value.entryDraft ?: return
-        _state.value = _state.value.copy(entryDraft = draft.copy(
-            accountId = accountId, accountName = accountName,
-            warnings = draft.warnings.filterNot { it.startsWith("No account was named") || it == "There is no active account." }
-        ))
+    /** Applies a setting the assistant changed, and reports it with Undo. */
+    private suspend fun applySetting(change: AssistantSettingChange) {
+        val applied = settingApplier?.invoke(change.key, change.after) == true
+        val text = if (applied) change.doneText() else "Venusta could not change ${change.label}."
+        addAssistantMessage(text, authoritative = applied, undo = if (applied) AssistantUndo(text, settingKey = change.key, settingBefore = change.before, settingAfter = change.after) else null)
     }
 
-    fun cancelPending() {
-        val hadDraft = _state.value.entryDraft != null
-        _state.value = _state.value.copy(pending = null, entryDraft = null)
-        if (hadDraft) scope.launch { addAssistantMessage("Cancelled. Nothing was saved.", false) }
+    fun undoFor(messageId: String): AssistantUndo? = _state.value.messages.firstOrNull { it.id == messageId }?.undo
+
+    /** The change behind [messageId] was undone: its button becomes "Undone", and the chat says so. */
+    fun markUndone(messageId: String) {
+        val message = _state.value.messages.firstOrNull { it.id == messageId } ?: return
+        val undone = message.undo?.copy(undone = true) ?: return
+        _state.value = _state.value.copy(messages = _state.value.messages.map { if (it.id == messageId) it.copy(undo = undone) else it })
+        scope.launch {
+            withContext(Dispatchers.IO) { store.saveUndo(messageId, undone.encode()) }
+            addAssistantMessage("Undid \u201c" + undone.label.removePrefix("Saved ").replaceFirstChar(Char::lowercase).substringBefore(" Tap Edit").removeSuffix(".") + "\u201d.", authoritative = true)
+        }
+    }
+
+    fun undoFailed(reason: String) {
+        scope.launch { addAssistantMessage(reason, authoritative = false) }
+    }
+
+    /** The user picked another account on the card. Finance checks it again on Save. */
+    fun changeDraftAccount(draftId: String, accountId: String, accountName: String) {
+        _state.value = _state.value.copy(entryDrafts = _state.value.entryDrafts.map { draft ->
+            if (draft.id != draftId) draft else draft.copy(
+                accountId = accountId, accountName = accountName,
+                warnings = draft.warnings.filterNot { it.startsWith("No account was named") || it == "There is no active account." }
+            )
+        })
+    }
+
+    /** Cancels one card, or every card and any pending action when [draftId] is null. */
+    fun cancelPending(draftId: String? = null) {
+        val before = _state.value.entryDrafts
+        val remaining = if (draftId == null) emptyList() else before.filterNot { it.id == draftId }
+        _state.value = _state.value.copy(pending = if (draftId == null) null else _state.value.pending, entryDrafts = remaining)
+        if (remaining.size < before.size) scope.launch { addAssistantMessage("Cancelled. Nothing was saved.", false) }
     }
 
     /**
@@ -261,7 +306,7 @@ class FinanceAssistantController(
      */
     fun scanPhoto(uri: Uri, financeState: FinanceState, mode: InvoiceScanMode) {
         if (_state.value.busy) return
-        _state.value = _state.value.copy(busy = true, progressLabel = "Reading the invoice", error = null, entryDraft = null)
+        _state.value = _state.value.copy(busy = true, progressLabel = "Reading the invoice", error = null, entryDrafts = emptyList())
         activeJob = scope.launch {
             try {
                 ensureConversation()
@@ -278,7 +323,7 @@ class FinanceAssistantController(
                     _state.value = _state.value.copy(progressLabel = progress.stage.title)
                 }.onSuccess { analysis ->
                     val draft = invoiceDraft(analysis, uri, financeState)
-                    _state.value = _state.value.copy(entryDraft = draft)
+                    _state.value = _state.value.copy(entryDrafts = listOf(draft))
                     addAssistantMessage(entryReadyMessage(draft) { money(it, financeState.currencyCode) } +
                         if (draft.canSaveDirectly) "" else " Some details need your review first.", authoritative = true)
                 }.onFailure { failure ->
@@ -328,10 +373,9 @@ class FinanceAssistantController(
         inferenceSession?.let { return it }
         val settings = _state.value.settings
         // The overview is background for the whole session, so user turns stay short requests.
-        val background = overview?.let { "\nLedger overview (background facts, not a request):\n$it" }.orEmpty()
         val config = AiRuntimeSessionConfig(
             clientName = "Venusta assistant",
-            systemPrompt = settings.systemPrompt + "\nResponse style: " + settings.responseStyle.instruction + background,
+            systemPrompt = assistantSystemPrompt(settings, overview),
             modelId = "gemma-4-e2b-it",
             capabilities = setOf("TEXT"),
             enableMtp = settings.enableMtp,
@@ -403,151 +447,63 @@ class FinanceAssistantController(
         val session = ensureInferenceSession(overview)
         // Within a session, only a changed ledger is sent again, as a short update.
         val sendUpdate = overviewSession !== session || overviewSent != overview
-        val request = JSONObject()
-            .put("session_context", JSONObject(FinanceAssistantTools.contextJson(financeState, screen, LocalDate.now(), repository.syncState.value.pending.size)))
-            .apply { if (sendUpdate) put("ledger_update", overview) }
-            .put("user_message", userText)
-            .toString()
+        val request = assistantTurnRequest(
+            financeState, screen, LocalDate.now(), repository.syncState.value.pending.size,
+            overview.takeIf { sendUpdate }, userText
+        )
         if (sendUpdate) {
             overviewSession = session
             overviewSent = overview
             trace("Context", "The ledger changed; sent the new overview")
         }
         trace("Model", "Understanding the request on the ${screen.lowercase()} screen")
-        var response = session.sendUserMessageDetailed(request) { delta ->
-            _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
-        }
-        recordUsage(response.usage)
-        var raw = response.text
-        var usedFinanceData = false
-        val toolResults = StringBuilder()
-        var awaitingToolCorrection = false
-        var auditedUngroundedFinal = false
-        var preparedDraft: AssistantEntryDraft? = null
-        repeat(_state.value.settings.maxToolCalls) {
-            val parsed = runCatching { AssistantDirectiveParser.parse(raw) }
-            if (parsed.isFailure) {
-                trace("Protocol", "The model response needed a bounded JSON repair: " + raw.replace('\n', ' ').take(160))
-                response = session.sendUserMessageDetailed(directiveRepairRequest(parsed.exceptionOrNull())) { delta ->
-                    _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
-                }
-                recordUsage(response.usage)
-                raw = response.text
-                return@repeat
+        val settings = _state.value.settings
+        val runner = AssistantTurnRunner(
+            tools, settings.maxToolCalls,
+            assistantToolResultLimit(settings.contextTokens, settings.maxOutputTokens, settings.systemPrompt.length)
+        )
+        // Cards from this turn replace unsaved cards from an earlier one.
+        val turnDrafts = mutableListOf<AssistantEntryDraft>()
+        val outcome = runner.run(session, request, userText, _state.value.conversationId, object : AssistantTurnListener {
+            override fun onDelta(text: String) {
+                _state.value = _state.value.copy(partial = (_state.value.partial + text).takeLast(4_000))
             }
-            when (val directive = parsed.getOrThrow()) {
-                is AssistantModelDirective.Clarification -> {
-                    if (!usedFinanceData && !auditedUngroundedFinal) {
-                        // A named group, loan or account can usually be looked up instead of asked about.
-                        auditedUngroundedFinal = true
-                        trace("Grounding", "Gemma asked a question before using a tool; checking once")
-                        response = session.sendUserMessageDetailed(ungroundedFinalAuditRequest(userText)) { delta ->
-                            _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
-                        }
-                        recordUsage(response.usage)
-                        raw = response.text
-                        return@repeat
-                    }
-                    trace("Clarification", "The model requested one missing detail")
-                    addAssistantMessage(directive.message, false)
-                    return
-                }
-                is AssistantModelDirective.Final -> {
-                    if (awaitingToolCorrection) {
-                        trace("Correction", "Gemma tried to answer before correcting the failed tool call")
-                        response = session.sendUserMessageDetailed(
-                            "{\"protocol_error\":\"The previous tool call failed.\",\"instruction\":\"Use the supplied mistake and correction, then send a corrected tool_call before answering.\"}"
-                        ) { delta ->
-                            _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
-                        }
-                        recordUsage(response.usage)
-                        raw = response.text
-                        return@repeat
-                    }
-                    // Every tool-free answer is checked once, even when its numbers appear in the overview:
-                    // the model may describe an entry it never prepared.
-                    if (!usedFinanceData && !auditedUngroundedFinal) {
-                        auditedUngroundedFinal = true
-                        trace("Grounding", "Gemma produced a tool-free final; checking it in the same retained session")
-                        response = session.sendUserMessageDetailed(ungroundedFinalAuditRequest(userText)) { delta ->
-                            _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
-                        }
-                        recordUsage(response.usage)
-                        raw = response.text
-                        return@repeat
-                    }
-                    preparedDraft?.let { draft ->
-                        // The card is the truth; a model's wording could claim the entry was saved.
-                        trace("Entry", "Prepared an entry for the user to confirm")
-                        addAssistantMessage(entryReadyMessage(draft) { money(it, financeState.currencyCode) }, authoritative = true)
-                        return
-                    }
-                    val grounded = usedFinanceData && numbersAreGrounded(directive.message, toolResults.toString())
-                    trace("Answer", when {
-                        grounded -> "Answered from Finance tool results"
-                        usedFinanceData -> "Answer contains numbers that are not in the Finance results"
-                        else -> "Answered without a financial claim"
-                    })
-                    addAssistantMessage(directive.message, authoritative = grounded)
-                    return
-                }
-                is AssistantModelDirective.ToolCall -> {
-                    trace("Tool", "${directive.name} ${directive.arguments.toString().take(200)}")
-                    _state.value = _state.value.copy(
-                        telemetry = _state.value.telemetry.copy(toolCallCount = _state.value.telemetry.toolCallCount + 1)
-                    )
-                    val result = withContext(Dispatchers.IO) {
-                        tools.execute(_state.value.conversationId, directive.name, directive.arguments)
-                    }
-                    _state.value = _state.value.copy(partial = "")
-                    val settings = _state.value.settings
-                    val deliveredResult = compactAssistantToolResult(
-                        result.resultJson,
-                        assistantToolResultLimit(settings.contextTokens, settings.maxOutputTokens, settings.systemPrompt.length)
-                    )
-                    val status = runCatching { JSONObject(deliveredResult).optString("status") }.getOrDefault("ERROR")
-                    result.draft?.takeIf { status == "OK" }?.let { draft ->
-                        preparedDraft = draft
-                        _state.value = _state.value.copy(entryDraft = draft)
-                    }
-                    if (status == "OK") {
-                        usedFinanceData = true
-                        toolResults.append(deliveredResult)
-                        awaitingToolCorrection = false
-                        trace("Venusta", if (result.draft != null) "Prepared an unsaved entry" else "Returned validated read-only data to Gemma")
-                    } else {
-                        val retryable = runCatching { JSONObject(deliveredResult).optBoolean("retryable", false) }.getOrDefault(false)
-                        awaitingToolCorrection = retryable
-                        val problem = runCatching {
-                            JSONObject(deliveredResult).getJSONObject("error").getString("mistake")
-                        }.getOrDefault("Tool arguments did not match the contract")
-                        trace(if (retryable) "Correction" else "Venusta", if (retryable) "$problem Gemma can retry in this session" else problem)
-                    }
-                    response = session.sendToolResultDetailed(directive.id, deliveredResult) { delta ->
-                        _state.value = _state.value.copy(partial = (_state.value.partial + delta).takeLast(4_000))
-                    }
-                    recordUsage(response.usage)
-                    raw = response.text
-                    preparedDraft?.let { draft ->
-                        // The card is the result. The model's reply stays in the session history, but its
-                        // wording is not shown: it could be malformed or claim the entry was saved.
-                        trace("Entry", "Prepared an entry for the user to confirm")
-                        addAssistantMessage(entryReadyMessage(draft) { money(it, financeState.currencyCode) }, authoritative = true)
-                        return
-                    }
+            override fun onUsage(usage: AiInferenceUsage) = recordUsage(usage)
+            override fun onTrace(label: String, detail: String) = trace(label, detail)
+            override fun onToolCall(name: String, arguments: JSONObject) {
+                _state.value = _state.value.copy(
+                    telemetry = _state.value.telemetry.copy(toolCallCount = _state.value.telemetry.toolCallCount + 1)
+                )
+            }
+            override fun onToolResult(draft: AssistantEntryDraft?) {
+                _state.value = _state.value.copy(partial = "")
+                // A setting is applied when the turn ends; it never shows as a card.
+                if (draft != null && draft.setting == null) {
+                    turnDrafts += draft
+                    _state.value = _state.value.copy(entryDrafts = turnDrafts.toList())
                 }
             }
+        })
+        when (outcome) {
+            is AssistantTurnOutcome.Answer -> addAssistantMessage(outcome.text, outcome.authoritative)
+            is AssistantTurnOutcome.Clarification -> addAssistantMessage(outcome.text, false)
+            is AssistantTurnOutcome.Entries -> {
+                val cards = outcome.drafts.filter { it.setting == null }
+                _state.value = _state.value.copy(entryDrafts = cards)
+                outcome.drafts.mapNotNull { it.setting }.forEach { applySetting(it) }
+                if (cards.isNotEmpty()) addAssistantMessage(entriesReadyMessage(cards) { money(it, financeState.currencyCode) }, authoritative = true)
+                outcome.question?.let { addAssistantMessage(it, false) }
+            }
         }
-        error("The assistant exceeded the safe tool-call limit")
     }
 
-    private suspend fun addAssistantMessage(text: String, authoritative: Boolean, saved: SavedRecordRef? = null) {
+    private suspend fun addAssistantMessage(text: String, authoritative: Boolean, saved: SavedRecordRef? = null, undo: AssistantUndo? = null) {
         val clean = text.trim().take(4_000)
         if (clean.isBlank()) return
-        val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.ASSISTANT, clean, authoritative, saved)
+        val message = AssistantUiMessage(UUID.randomUUID().toString(), AssistantMessageRole.ASSISTANT, clean, authoritative, saved, undo)
         _state.value = _state.value.copy(messages = _state.value.messages + message)
         withContext(Dispatchers.IO) {
-            store.saveMessage(message.id, _state.value.conversationId, "ASSISTANT", clean, if (authoritative) "AUTHORITATIVE" else "DELIVERED", null, System.currentTimeMillis())
+            store.saveMessage(message.id, _state.value.conversationId, "ASSISTANT", clean, if (authoritative) "AUTHORITATIVE" else "DELIVERED", null, System.currentTimeMillis(), saved?.encode(), undo?.encode())
         }
     }
 

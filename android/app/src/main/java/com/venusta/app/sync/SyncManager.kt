@@ -202,6 +202,10 @@ class SyncManager private constructor(context: Context) {
         }
     }
 
+    /** A new access token after the server rejected [rejectedAccessToken]. The assistant uses this too. */
+    suspend fun refreshAccessToken(rejectedAccessToken: String): String =
+        refreshedToken(SyncApi(sessions.serverUrl), rejectedAccessToken)
+
     /** One refresh at a time: the server rotates the refresh token, so a second parallel refresh would sign the user out. */
     private suspend fun refreshedToken(api: SyncApi, rejectedAccessToken: String): String = refreshMutex.withLock {
         val current = sessions.load() ?: error("Sign in first")

@@ -233,7 +233,7 @@ fun ActivityRow(item: FinanceActivity, currency: String, onDelete: (() -> Unit)?
             Text(item.subtitle.replace(" • ", " · "), style = MaterialTheme.typography.bodySmall, color = VenustaVisuals.accents.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            if (item.signedAmountMinor == 0L) "—" else money(item.signedAmountMinor, currency, signed = true),
+            when { item.signedAmountMinor != 0L -> money(item.signedAmountMinor, currency, signed = true); item.movedAmountMinor > 0 -> money(item.movedAmountMinor, currency); else -> "—" },
             color = when { item.signedAmountMinor > 0 -> IncomeGreen; item.signedAmountMinor < 0 -> MaterialTheme.colorScheme.onSurface; else -> VenustaVisuals.accents.muted },
             fontWeight = FontWeight.SemiBold
         )
@@ -340,4 +340,14 @@ fun SettingsActionRow(
         }
         if (trailing != null) trailing() else Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** The Venusta planet, the same image as the launcher icon. Decorative unless a description is given. */
+@Composable
+fun VenustaLogo(size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, contentDescription: String? = null) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(com.venusta.app.R.drawable.venusta_logo),
+        contentDescription = contentDescription,
+        modifier = modifier.size(size)
+    )
 }

@@ -73,4 +73,17 @@ class EntryDraftStoreTest {
         assertEquals("Lunch", draft.remember("scanNote") { mutableStateOf("") }.value)
         assertEquals("24.00", draft.remember("review:total") { mutableStateOf("24.00") }.value)
     }
+
+    @Test
+    fun undoAfterClearBringsBackWhatWasTyped() {
+        val store = EntryDraftStore()
+        val key = EntryDraftKey("transaction")
+        val draft = store.open(key)
+        draft.remember("amount") { androidx.compose.runtime.mutableStateOf("12.40") }
+        draft.clear()
+        assertNotSame(draft, store.open(key))
+        draft.restore()
+        assertSame(draft, store.open(key))
+        assertEquals("12.40", store.open(key).remember("amount") { androidx.compose.runtime.mutableStateOf("") }.value)
+    }
 }

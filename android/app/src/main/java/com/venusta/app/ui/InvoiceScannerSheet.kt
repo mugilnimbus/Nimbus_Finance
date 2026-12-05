@@ -101,7 +101,7 @@ fun InvoiceScannerSheet(
         if (uri != null) scan(uri)
     }
 
-    ProtectedEntrySheet {
+    ProtectedEntrySheet(onDismiss, locked = busy) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(.96f).navigationBarsPadding().imePadding().padding(horizontal = 18.dp)) {
             EntryEditorHeader("Scan invoice", draft, false, onDismiss, enabled = !busy)
             when {

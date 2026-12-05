@@ -60,7 +60,9 @@ data class FinanceFact(
     val references: FinanceFactReferences = FinanceFactReferences(),
     val tags: Set<String> = emptySet(),
     val searchableTerms: Set<String> = emptySet(),
-    val evidenceRecordIds: List<CanonicalId> = emptyList()
+    val evidenceRecordIds: List<CanonicalId> = emptyList(),
+    /** The record behind this fact, such as "transfer:ID", which the assistant quotes to edit or delete it. */
+    val sourceRef: String = ""
 ) {
     init {
         require(evidenceJournalEntryIds.isNotEmpty() || evidenceRecordIds.isNotEmpty()) {
@@ -236,7 +238,10 @@ object FinanceQueryEngine {
         if (needle.isNotEmpty()) {
             val haystack = sequenceOf(title, merchantOrCounterparty, categoryLabel, accountLabel)
                 .plus(searchableTerms.asSequence()).joinToString("\n").lowercase()
-            if (needle !in haystack) return false
+            // "2.40" finds the entry of that amount, since a note may be in another language.
+            val amount = needle.replace(',', '.').toBigDecimalOrNull()?.takeIf { needle.matches(Regex("""\d+([.,]\d{1,2})?""")) }
+            val amountMatches = amount != null && runCatching { amount.movePointRight(currency.minorUnitDigits).longValueExact() == grossMinor }.getOrDefault(false)
+            if (needle !in haystack && !amountMatches) return false
         }
         return true
     }

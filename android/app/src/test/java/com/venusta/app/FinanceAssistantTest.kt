@@ -18,27 +18,31 @@ import java.time.LocalDate
 
 class FinanceAssistantTest {
     @Test
-    fun `assistant exposes seven read tools and two proposal tools that never save`() {
+    fun `assistant offers add, change and read tools but nothing that saves without the user`() {
         assertEquals(
             setOf(
-                "query_activity", "current_financial_status", "query_loans", "query_credit_cards",
-                "query_schedules", "query_investments", "query_groups", "propose_entry", "propose_loan"
+                "add_expense", "add_income", "add_transfer", "add_loan", "add_loan_payment", "add_investment",
+                "add_shared_expense", "add_settlement", "add_schedule", "set_budget",
+                "edit_entry", "delete_entry", "change_setting",
+                "find_activity", "get_details"
             ),
             FinanceAssistantTools.TOOL_NAMES
         )
-        assertFalse(FinanceAssistantTools.TOOL_NAMES.any { it.contains("write") || it.contains("save") || it.contains("delete") || it.contains("setting") })
+        // No tool reaches security: sign-in, server, sync, backups, app lock, or erasing data.
+        assertFalse(FinanceAssistantTools.TOOL_NAMES.any { name -> listOf("write", "save", "sync", "backup", "erase", "password", "server", "lock").any { name.contains(it) } })
     }
 
     @Test
     fun `system prompt is compact and delegates all finance facts`() {
         val prompt = FinanceAssistantTools.systemPrompt()
 
-        // Tool list plus the feature map; defaultResultsFitTheDefaultOnDeviceContext checks the whole budget.
-        assertTrue(prompt.length < 2_800)
-        assertTrue(prompt.contains("finance request requires type=tool_call"))
-        assertTrue(prompt.contains("Finance read tools calculate all values"))
+        // Tool list plus the limits; defaultResultsFitTheDefaultOnDeviceContext checks the whole budget.
+        assertTrue(prompt.length < 3_400)
+        assertTrue(prompt.contains("only from tool results"))
         assertTrue(prompt.contains("status=OK"))
-        assertTrue(prompt.contains("ONE compact JSON object"))
+        assertTrue(prompt.contains("ONE JSON object"))
+        assertTrue(prompt.contains("can be undone"))
+        assertTrue(prompt.contains("stay with the user"))
         assertFalse(prompt.contains("CURRENT_MONTH"))
         assertFalse(prompt.contains("OCR"))
     }

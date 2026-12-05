@@ -41,7 +41,7 @@ interface SnapshotDao {
         JournalEntryEntity::class,
         JournalPostingEntity::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = true
 )
 abstract class FinanceDatabase : RoomDatabase() {
@@ -52,7 +52,7 @@ abstract class FinanceDatabase : RoomDatabase() {
         @Volatile private var instance: FinanceDatabase? = null
         fun get(context: Context): FinanceDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, FinanceDatabase::class.java, "venusta.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build().also { instance = it }
         }
 
@@ -60,6 +60,19 @@ abstract class FinanceDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE app_snapshot ADD COLUMN financeStateCiphertext TEXT")
                 db.execSQL("ALTER TABLE app_snapshot ADD COLUMN syncStateCiphertext TEXT")
+            }
+        }
+
+        /** A saved-entry message keeps a link to its record, so it can show as a card after a restart. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE assistant_messages ADD COLUMN savedRecord TEXT")
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE assistant_messages ADD COLUMN undoCiphertext TEXT")
             }
         }
 

@@ -1,16 +1,55 @@
 package com.venusta.app.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Balance
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.filled.PauseCircle
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Label
+import com.venusta.app.ui.theme.VenustaVisuals
+import androidx.compose.ui.text.style.TextAlign
+import com.venusta.app.data.LoanDirection
+import androidx.compose.material.icons.filled.Percent
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Groups
@@ -57,57 +96,88 @@ data class SharedEntryDraft(
     val attachments: List<EntryAttachment>
 )
 
-@Composable
-internal fun AccountPills(accounts: List<FinancialAccount>, selected: String, onSelect: (String) -> Unit) {
-    val visible = accounts.filter { it.active || it.id == selected }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(visible, key = { it.id }) { item -> Pill(item.name, selected == item.id, { onSelect(item.id) }) }
-    }
-}
-
 enum class AddTarget { PERSONAL, SCAN_INVOICE, SHARED_GROUP, EXPENSE_SET, TRANSFER, LOAN, SCHEDULED_PAYMENT, INVESTMENT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddMenuSheet(hasGroups: Boolean, hasExpenseSets: Boolean, onDismiss: () -> Unit, onSelect: (AddTarget) -> Unit) {
     val addScrollState = rememberScrollState()
-    val preventAccidentalDismiss = remember(addScrollState) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
-                if (source == NestedScrollSource.UserInput && addScrollState.value == 0 && available.y > 0f) {
-                    Offset(0f, available.y)
-                } else Offset.Zero
-        }
-    }
+    val accents = VenustaVisuals.accents
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = accents.background
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.95f)
-                .nestedScroll(preventAccidentalDismiss)
-                .verticalScroll(addScrollState)
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            PageHeader("Add", "Choose what you want to record")
-            SectionTitle("Everyday money", icon = Icons.Default.Person)
-            ActionTile("Expense or income", "Add a normal entry to your personal ledger", Icons.AutoMirrored.Filled.ReceiptLong, { onSelect(AddTarget.PERSONAL) })
-            ActionTile("Scan an invoice", "Read an image/PDF into one reviewed itemized payment", Icons.Default.DocumentScanner, { onSelect(AddTarget.SCAN_INVOICE) })
-            ActionTile("Move between accounts", "Withdrawal, deposit, or another transfer", Icons.Default.SwapHoriz, { onSelect(AddTarget.TRANSFER) })
-            SectionTitle("Organise and share", icon = Icons.Default.FolderSpecial)
-            ActionTile("Shared group", if (hasGroups) "Split an expense or income with members" else "Create a shared group first", Icons.Default.Groups, { onSelect(AddTarget.SHARED_GROUP) }, enabled = hasGroups)
-            ActionTile("Expense set", if (hasExpenseSets) "Add to a private trip, project, or event" else "Create an expense set first", Icons.Default.FolderSpecial, { onSelect(AddTarget.EXPENSE_SET) }, enabled = hasExpenseSets)
-            SectionTitle("Plan ahead", icon = Icons.Default.EventRepeat)
-            ActionTile("Loan or financed purchase", "Cash loans, lending, vehicle finance, product EMI, and repayments", Icons.Default.AccountBalance, { onSelect(AddTarget.LOAN) })
-            ActionTile("Subscription or scheduled payment", "Monthly, quarterly, yearly, or custom interval", Icons.Default.EventRepeat, { onSelect(AddTarget.SCHEDULED_PAYMENT) })
-            SectionTitle("Build wealth", icon = Icons.Default.AccountBalance)
-            ActionTile("Investment or startup", "Capital, dividends, business income, costs, assets, loans and valuations", Icons.Default.AccountBalance, { onSelect(AddTarget.INVESTMENT) })
+        Box {
+            AuroraBackground(Modifier.matchParentSize())
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(addScrollState)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Add", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                // The three things people add most, one tap each.
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    AddQuickTile("Expense or income", Icons.AutoMirrored.Filled.ReceiptLong, Modifier.weight(1f)) { onSelect(AddTarget.PERSONAL) }
+                    AddQuickTile("Scan a receipt", Icons.Default.DocumentScanner, Modifier.weight(1f)) { onSelect(AddTarget.SCAN_INVOICE) }
+                    AddQuickTile("Move money", Icons.Default.SwapHoriz, Modifier.weight(1f)) { onSelect(AddTarget.TRANSFER) }
+                }
+                EditorLabel("Share")
+                DetailsGroup {
+                    AddRow("Shared group", if (hasGroups) "Split with friends" else "Make a group first", Icons.Default.Groups, hasGroups, divider = false) { onSelect(AddTarget.SHARED_GROUP) }
+                    AddRow("Expense set", if (hasExpenseSets) "A trip, project or event" else "Make a set first", Icons.Default.FolderSpecial, hasExpenseSets) { onSelect(AddTarget.EXPENSE_SET) }
+                }
+                EditorLabel("Plan ahead")
+                DetailsGroup {
+                    AddRow("Loan", "Borrowed, lent, EMI or financed", Icons.Default.AccountBalance, divider = false) { onSelect(AddTarget.LOAN) }
+                    AddRow("Scheduled payment", "Bills and subscriptions", Icons.Default.EventRepeat) { onSelect(AddTarget.SCHEDULED_PAYMENT) }
+                }
+                EditorLabel("Build wealth")
+                DetailsGroup {
+                    AddRow("Investment or startup", "Funds, shares, a business", Icons.AutoMirrored.Filled.TrendingUp, divider = false) { onSelect(AddTarget.INVESTMENT) }
+                }
+            }
         }
+    }
+}
+
+/** A large glass tile with a glowing icon, for the most common things to add. */
+@Composable
+private fun AddQuickTile(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier.clip(shape).glass(shape).clickable(onClick = onClick).padding(vertical = 16.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(Modifier.size(46.dp).background(auroraGradient(), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(22.dp), tint = Color.White)
+        }
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, minLines = 2)
+    }
+}
+
+/** One row in an Add group; muted and not tappable when it needs something made first. */
+@Composable
+private fun AddRow(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean = true, divider: Boolean = true, onClick: () -> Unit) {
+    val accents = VenustaVisuals.accents
+    val alpha = if (enabled) 1f else .45f
+    if (divider) HorizontalDivider(Modifier.padding(start = 60.dp), color = accents.glassEdge)
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+        Spacer(Modifier.width(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = accents.muted.copy(alpha = alpha))
+        }
+        if (enabled) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = accents.muted)
     }
 }
 
@@ -120,19 +190,7 @@ fun DateSelector(label: String, date: LocalDate, onDateChange: (LocalDate) -> Un
         Spacer(Modifier.width(8.dp))
         Text("$label: ${date.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))}")
     }
-    if (open) {
-        val state = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    state.selectedDateMillis?.let { onDateChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                    open = false
-                }) { Text("Use date") }
-            },
-            dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } }
-        ) { DatePicker(state = state) }
-    }
+    if (open) DatePickerPopup(date, onDateChange) { open = false }
 }
 
 @Composable
@@ -155,6 +213,9 @@ fun TransactionEditorSheet(
     existing: Transaction? = null,
     initialExpenseSetId: String? = null,
     onDismiss: () -> Unit,
+    /** Categories and account ids used lately, newest first; they lead the pickers. */
+    recentCategories: List<String> = emptyList(),
+    recentAccounts: List<String> = emptyList(),
     onSave: (TransactionDraft) -> Unit
 ) {
     val draft = rememberEntryDraft("transaction", existing?.id, if (existing == null) initialExpenseSetId?.ifBlank { null } else null)
@@ -171,14 +232,19 @@ fun TransactionEditorSheet(
     var timeText by draft.remember("timeText") { mutableStateOf(existing?.minuteOfDay?.let { "%02d:%02d".format(it / 60, it % 60) }.orEmpty()) }
     var paymentMethod by draft.remember("paymentMethod") { mutableStateOf(existing?.paymentMethod.orEmpty()) }
     val validAmount = parseMinor(amount)?.let { it > 0 } == true
-    val categories = if (type == TransactionType.EXPENSE) (expenseCategories + customExpenseCategories).distinct() else (incomeCategories + customIncomeCategories).distinct()
+    val categories = (if (type == TransactionType.EXPENSE) (expenseCategories + customExpenseCategories).distinct() else (incomeCategories + customIncomeCategories).distinct())
+        .sortedBy { name -> recentCategories.indexOf(name).let { if (it < 0) Int.MAX_VALUE else it } }
     val lineItemsValid = !itemized || (lineItems.isNotEmpty() && lineItems.all { it.description.isNotBlank() && it.category.isNotBlank() && it.amountMinor > 0 } && lineItems.sumOf { it.amountMinor } == parseMinor(amount))
 
-    ProtectedEntrySheet() {
+    ProtectedEntrySheet(onDismiss) {
         EditorSheetContent(
             draft = draft, editing = existing != null, onDismiss = onDismiss,
             title = if (existing == null) "New transaction" else "Edit transaction",
-            actionLabel = if (existing == null) "Save transaction" else "Save changes",
+            actionLabel = when {
+                existing != null -> "Save changes"
+                validAmount -> "Save ${money(parseMinor(amount)!!, currencyCode)}"
+                else -> "Save"
+            },
             actionEnabled = validAmount && lineItemsValid && (timeText.isBlank() || parseMinuteOfDay(timeText) != null),
             onAction = { onSave(TransactionDraft(parseMinor(amount)!!, type, category, account, date, note, setId, attachments, if (itemized) lineItems else emptyList(), parseMinuteOfDay(timeText), paymentMethod)) }
         ) {
@@ -186,21 +252,52 @@ fun TransactionEditorSheet(
                 Pill("Expense", type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE; category = expenseCategories.first(); lineItems = lineItems.map { it.copy(category = expenseCategories.first()) } }, Modifier.weight(1f))
                 Pill("Income", type == TransactionType.INCOME, { type = TransactionType.INCOME; category = incomeCategories.first(); lineItems = lineItems.map { it.copy(category = incomeCategories.first()) } }, Modifier.weight(1f))
             }
-            OutlinedTextField(amount, { amount = it }, label = { Text("Amount") }, prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = amount.isNotBlank() && !validAmount, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Category", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(categories) { Pill(it, category == it, { category = it }) } }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Itemize this transaction", fontWeight = FontWeight.SemiBold)
-                    Text("One payment with a category and amount for each item", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = itemized, onCheckedChange = { checked ->
-                    itemized = checked
-                    if (checked && lineItems.isEmpty()) {
-                        lineItems = listOf(TransactionLineItem(UUID.randomUUID().toString(), "Item", parseMinor(amount) ?: 0L, category))
-                    }
-                })
+            AmountHero(amount, { amount = it }, currencyCode, isError = amount.isNotBlank() && !validAmount, focusOnOpen = existing == null && amount.isBlank())
+            var pickingDate by remember { mutableStateOf(false) }
+            var pickingSet by remember { mutableStateOf(false) }
+            var pickingCategory by remember { mutableStateOf(false) }
+            var pickingAccount by remember { mutableStateOf(false) }
+            val categoryOptions = remember(categories, category) { categoryChoices((categories + category).distinct()) }
+            val accountOptions = remember(accounts, account) { accountChoices(accounts, account) }
+            DetailsGroup {
+                PickerLine("Category", categoryOptions.firstOrNull { it.id == category }, divider = false) { pickingCategory = true }
+                PickerLine(if (type == TransactionType.EXPENSE) "Paid from" else "Received into", accountOptions.firstOrNull { it.id == account }) { pickingAccount = true }
+                DetailLine(Icons.Default.CalendarToday, "Date", onClick = { pickingDate = true }) { LineValue(friendlyDate(date)) }
             }
+            DetailsGroup {
+                DetailLine(Icons.Default.EditNote, "Note", divider = false) { LineField(note, { note = it.take(2000) }, "Add", singleLine = false) }
+                DetailLine(Icons.Default.Schedule, "Time") {
+                    LineField(timeText, { timeText = it.take(5) }, "Add", isError = timeText.isNotBlank() && parseMinuteOfDay(timeText) == null, keyboardType = KeyboardType.Number)
+                }
+                DetailLine(Icons.Default.CreditCard, "Paid with") { LineField(paymentMethod, { paymentMethod = it.take(80) }, "Add") }
+                FilesLine(attachments, { attachments = it })
+                if (expenseSets.isNotEmpty()) DetailLine(Icons.Default.FolderSpecial, "Expense set", onClick = { pickingSet = true }) {
+                    Box {
+                        LineValue(expenseSets.firstOrNull { it.id == setId }?.name ?: "None", prompt = setId == null)
+                        DropdownMenu(expanded = pickingSet, onDismissRequest = { pickingSet = false }) {
+                            DropdownMenuItem(text = { Text("None") }, onClick = { setId = null; pickingSet = false })
+                            expenseSets.forEach { set -> DropdownMenuItem(text = { Text(set.name) }, onClick = { setId = set.id; pickingSet = false }) }
+                        }
+                    }
+                }
+                DetailLine(Icons.AutoMirrored.Filled.CallSplit, "Split into items", onClick = null) {
+                    Switch(checked = itemized, onCheckedChange = { checked ->
+                        itemized = checked
+                        if (checked && lineItems.isEmpty()) {
+                            lineItems = listOf(TransactionLineItem(UUID.randomUUID().toString(), "Item", parseMinor(amount) ?: 0L, category))
+                        }
+                    })
+                }
+            }
+            if (pickingDate) DatePickerPopup(date, { date = it }) { pickingDate = false }
+            if (pickingCategory) ChoicePickerSheet(
+                "Category", categoryOptions, category, recentCategories, onDismiss = { pickingCategory = false },
+                allowNew = { PickerChoice(it, it, categoryIcon(it)) }
+            ) { category = it.id }
+            if (pickingAccount) ChoicePickerSheet(
+                if (type == TransactionType.EXPENSE) "Paid from" else "Received into", accountOptions, account, recentAccounts,
+                onDismiss = { pickingAccount = false }
+            ) { account = it.id }
             if (itemized) {
                 lineItems.forEach { line ->
                     ManualLineItemEditor(
@@ -223,36 +320,15 @@ fun TransactionEditorSheet(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            Text("Account", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, account, { account = it })
-            if (expenseSets.isNotEmpty()) {
-                Text("Expense set", style = MaterialTheme.typography.labelLarge)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { Pill("None", setId == null, { setId = null }) }
-                    items(expenseSets) { set -> Pill(set.name, setId == set.id, { setId = set.id }) }
-                }
-            }
-            OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-            AttachmentEditor(attachments, { attachments = it })
-            DateSelector("Transaction date", date, { date = it })
-            OutlinedTextField(
-                timeText,
-                { timeText = it.take(5) },
-                label = { Text("Time (optional)") },
-                placeholder = { Text("14:30") },
-                supportingText = { Text("24-hour HH:mm") },
-                isError = timeText.isNotBlank() && parseMinuteOfDay(timeText) == null,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(paymentMethod, { paymentMethod = it.take(80) }, label = { Text("Payment method (optional)") }, placeholder = { Text("Visa, cash, bank transfer") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
     }
 }
 
-private fun parseMinuteOfDay(value: String): Int? {
+/** "14:30", or "1430" and "930" from a number keypad without a colon. */
+internal fun parseMinuteOfDay(value: String): Int? {
     if (value.isBlank()) return null
-    val parts = value.trim().split(':')
+    val trimmed = value.trim().replace('.', ':')
+    val parts = if (':' !in trimmed && trimmed.length in 3..4 && trimmed.all(Char::isDigit)) listOf(trimmed.dropLast(2), trimmed.takeLast(2)) else trimmed.split(':')
     if (parts.size != 2) return null
     val hour = parts[0].toIntOrNull() ?: return null
     val minute = parts[1].toIntOrNull() ?: return null
@@ -290,9 +366,9 @@ private fun ManualLineItemEditor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SharedEntryEditorSheet(group: FriendGroup, accounts: List<FinancialAccount>, customExpenseCategories: List<String> = emptyList(), customIncomeCategories: List<String> = emptyList(), existing: SharedExpense? = null, initialType: TransactionType = TransactionType.EXPENSE, onDismiss: () -> Unit, onSave: (SharedEntryDraft) -> Unit) {
+fun SharedEntryEditorSheet(group: FriendGroup, accounts: List<FinancialAccount>, customExpenseCategories: List<String> = emptyList(), customIncomeCategories: List<String> = emptyList(), existing: SharedExpense? = null, initialType: TransactionType = TransactionType.EXPENSE, currencyCode: String = "EUR", onDismiss: () -> Unit, onSave: (SharedEntryDraft) -> Unit) {
     val draft = rememberEntryDraft("shared-entry", existing?.id, group.id)
     var type by draft.remember("type") { mutableStateOf(existing?.type ?: initialType) }
     var title by draft.remember("title") { mutableStateOf(existing?.title.orEmpty()) }
@@ -306,61 +382,96 @@ fun SharedEntryEditorSheet(group: FriendGroup, accounts: List<FinancialAccount>,
     var attachments by draft.remember("attachments") { mutableStateOf(existing?.attachments.orEmpty()) }
     val categories = if (type == TransactionType.EXPENSE) (expenseCategories + customExpenseCategories).distinct() else (incomeCategories + customIncomeCategories).distinct()
     val valid = title.isNotBlank() && parseMinor(amount)?.let { it > 0 } == true && selected.isNotEmpty()
-    ProtectedEntrySheet() {
+    ProtectedEntrySheet(onDismiss) {
         EditorSheetContent(
             draft = draft, editing = existing != null, onDismiss = onDismiss,
             title = if (existing == null) "New shared entry" else "Edit shared entry",
-            actionLabel = if (existing == null) "Add to group" else "Save changes",
+            actionLabel = when {
+                existing != null -> "Save changes"
+                parseMinor(amount)?.let { it > 0 } == true -> "Add ${money(parseMinor(amount)!!, currencyCode)} to ${group.name}"
+                else -> "Add to group"
+            },
             actionEnabled = valid,
             onAction = { onSave(SharedEntryDraft(title, parseMinor(amount)!!, type, category, account, payer, selected.toList(), date, note, attachments)) }
         ) {
+            val expense = type == TransactionType.EXPENSE
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Expense", type == TransactionType.EXPENSE, { type = TransactionType.EXPENSE; category = expenseCategories.first() }, Modifier.weight(1f))
-                Pill("Income", type == TransactionType.INCOME, { type = TransactionType.INCOME; category = incomeCategories.first() }, Modifier.weight(1f))
+                Pill("Expense", expense, { type = TransactionType.EXPENSE; category = expenseCategories.first() }, Modifier.weight(1f))
+                Pill("Income", !expense, { type = TransactionType.INCOME; category = incomeCategories.first() }, Modifier.weight(1f))
             }
-            OutlinedTextField(title, { title = it.take(160) }, label = { Text(if (type == TransactionType.EXPENSE) "What was it?" else "Income source") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(amount, { amount = it }, label = { Text("Amount") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Category", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(categories) { Pill(it, category == it, { category = it }) } }
-            Text(if (type == TransactionType.EXPENSE) "Paid by" else "Received by", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(group.members) { Pill(it, payer == it, { payer = it }) } }
-            Text("Account", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, account, { account = it })
-            Text(if (type == TransactionType.EXPENSE) "Split equally between" else "Share equally between", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(group.members) { member -> Pill(member, member in selected, { selected = if (member in selected) selected - member else selected + member }) } }
-            OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-            AttachmentEditor(attachments, { attachments = it })
-            DateSelector("Entry date", date, { date = it })
+            val amountMinor = parseMinor(amount)
+            AmountHero(amount, { amount = it }, currencyCode, isError = amount.isNotBlank() && amountMinor?.let { it > 0 } != true, focusOnOpen = existing == null && amount.isBlank())
+            if (amountMinor != null && amountMinor > 0 && selected.isNotEmpty()) {
+                EditorHint("${money(amountMinor / selected.size, currencyCode)} each for ${selected.size} ${if (selected.size == 1) "person" else "people"}")
+            }
+            val memberChoices = remember(group.members) { group.members.map { PickerChoice(it, it, Icons.Default.Person) } }
+            DetailsGroup {
+                TextLine(Icons.Default.Label, if (expense) "What" else "Source", title, { title = it.take(160) }, placeholder = if (expense) "Dinner" else "Refund", divider = false, isError = false)
+                CategoryLine(categories, category) { category = it }
+                ChoiceLine(if (expense) "Paid by" else "Received by", memberChoices, payer) { payer = it }
+                AccountLine("Account", accounts, account) { account = it }
+                DateLine(date) { date = it }
+            }
+            DetailsGroup {
+                DetailLine(Icons.Default.Groups, if (expense) "Split between" else "Share between", divider = false) {
+                    LineValue(if (selected.size == group.members.size) "Everyone" else "${selected.size} of ${group.members.size}")
+                }
+                FlowRow(Modifier.fillMaxWidth().padding(start = 48.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    group.members.forEach { member ->
+                        FilterChip(
+                            selected = member in selected,
+                            onClick = { selected = if (member in selected) selected - member else selected + member },
+                            label = { Text(member) }
+                        )
+                    }
+                }
+                if (selected.isEmpty()) EditorHint("Pick at least one person.", error = true)
+                NoteLine(note, { note = it })
+                FilesLine(attachments) { attachments = it }
+            }
         }
     }
 }
 
+/** Attachments as one row: tap to add; each file shows as a small chip under the row. */
 @Composable
-fun AttachmentEditor(attachments: List<EntryAttachment>, onChange: (List<EntryAttachment>) -> Unit) {
+internal fun FilesLine(attachments: List<EntryAttachment>, onChange: (List<EntryAttachment>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val selectedUris = uris.take((MAX_ATTACHMENTS_PER_ENTRY - attachments.size).coerceAtLeast(0))
+        val selected = uris.take((MAX_ATTACHMENTS_PER_ENTRY - attachments.size).coerceAtLeast(0))
         scope.launch {
             val added = mutableListOf<EntryAttachment>()
-            selectedUris.forEach { uri ->
-                readAttachment(context, uri).onSuccess { added += it }.onFailure { error = it.message ?: "Could not attach file" }
-            }
+            selected.forEach { uri -> readAttachment(context, uri).onSuccess { added += it }.onFailure { error = it.message ?: "Could not attach file" } }
             if (added.isNotEmpty()) onChange((attachments + added).distinctBy { it.id }.take(MAX_ATTACHMENTS_PER_ENTRY))
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick = { launcher.launch(arrayOf("image/*", "application/pdf", "text/*", "application/octet-stream")) }, enabled = attachments.size < MAX_ATTACHMENTS_PER_ENTRY) {
-            Icon(Icons.Default.AttachFile, null); Spacer(Modifier.width(6.dp)); Text("Attach image or file (${attachments.size}/$MAX_ATTACHMENTS_PER_ENTRY)")
-        }
+    val full = attachments.size >= MAX_ATTACHMENTS_PER_ENTRY
+    DetailLine(
+        Icons.Default.AttachFile, "Files",
+        onClick = if (full) null else ({ error = null; launcher.launch(arrayOf("image/*", "application/pdf", "text/*", "application/octet-stream")) })
+    ) {
+        LineValue(
+            when {
+                attachments.isEmpty() -> "Add"
+                full -> "${attachments.size} of $MAX_ATTACHMENTS_PER_ENTRY"
+                else -> "${attachments.size} · Add"
+            },
+            prompt = attachments.isEmpty()
+        )
+    }
+    if (attachments.isNotEmpty() || error != null) Column(Modifier.padding(start = 48.dp, end = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         attachments.forEach { attachment ->
-            InputChip(selected = false, onClick = { openAttachment(context, attachment) }, label = { Text("${attachment.fileName} • ${attachment.sizeBytes / 1024} KB") }, trailingIcon = {
-                IconButton(onClick = { onChange(attachments.filterNot { it.id == attachment.id }) }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, "Remove attachment") }
-            })
+            InputChip(
+                selected = false, onClick = { openAttachment(context, attachment) },
+                label = { Text(attachment.fileName, maxLines = 1) },
+                trailingIcon = {
+                    IconButton(onClick = { onChange(attachments.filterNot { it.id == attachment.id }) }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, "Remove ${attachment.fileName}") }
+                }
+            )
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        Text("Up to three files, 5 MB each. Attachments are included in offline backup and private sync.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -465,8 +576,6 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
     var customRepayments by draft.remember("customRepayments") { mutableStateOf(existing?.customRepayments.orEmpty()) }
     var addingCustom by draft.remember("addingCustom") { mutableStateOf(false) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }
-    // A simple loan needs only who, how much, account and dates; the rest sits under More options.
-    var showMore by draft.remember("showMore") { mutableStateOf(existing != null) }
     var cashTreatment by draft.remember("cashTreatment") { mutableStateOf(existing?.cashTreatment ?: LoanCashTreatment.FULL_HISTORY) }
     var cashTreatmentEdited by draft.remember("cashTreatmentEdited") { mutableStateOf(existing != null) }
     var availableCash by draft.remember("availableCash") {
@@ -555,189 +664,111 @@ fun LoanEditorSheet(currencyCode: String, accounts: List<FinancialAccount>, exis
         }
     }
 
-    ProtectedEntrySheet() {
+    ProtectedEntrySheet(onDismiss) {
         EditorSheetContent(
             draft = draft, editing = existing != null, onDismiss = onDismiss,
-            title = if (existing == null) "Loan or financed purchase" else "Edit loan or finance",
-            actionLabel = if (existing == null) "Add loan" else "Save changes",
+            title = if (existing == null) "New loan" else "Edit loan",
+            actionLabel = if (existing == null) principalMinor?.takeIf { it > 0 }?.let { "Add ${money(it, currencyCode)} loan" } ?: "Add loan" else "Save changes",
             actionEnabled = valid,
             onAction = {
                 onSave(LoanDraft(counterparty, direction, principalMinor!!, account, date, plan, annualBps!!, term!!, due, fixedPayment, note, firstDueDate, reminderDays, customRepayments, paidInstallments.toInt(), cashTreatment, availableCashMinor, reconciledBalanceMinor, purpose, downPaymentMinor, interestMode))
             }
         ) {
-            Text(
-                if (purpose == LoanPurpose.CASH) "Principal is tracked as money owed, not income or spending. Only interest affects reports."
-                else "The financed amount becomes debt, not cash. A down payment is recorded as spending only when you choose New purchase below.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val borrowed = direction == LoanDirection.BORROWED
+            val monthlyPlan = plan == LoanPlanType.EMI || plan == LoanPlanType.MONTHLY
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LoanDirection.entries.forEach { option -> Pill(option.label, direction == option, { direction = option }, Modifier.weight(1f)) }
             }
-            if (direction == LoanDirection.BORROWED) {
-                Text("Loan type", style = MaterialTheme.typography.labelLarge)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(LoanPurpose.entries) { option -> Pill(option.label, purpose == option, { purpose = option }) }
+            AmountHero(principal, { principal = it }, currencyCode, isError = principal.isNotBlank() && principalMinor?.let { it > 0 } != true, focusOnOpen = existing == null && principal.isBlank())
+            EditorHint(
+                if (purpose == LoanPurpose.CASH) "Money owed, not income or spending. Only interest shows in reports."
+                else "The financed amount is debt, not cash." + (principalMinor?.let { " Purchase total ${money(it + downPaymentMinor, currencyCode)}." } ?: "")
+            )
+            DetailsGroup {
+                TextLine(Icons.Default.Person, if (borrowed) "From" else "To", counterparty, { counterparty = it.take(120) }, placeholder = if (borrowed) "Friend, lender or bank" else "Person or organisation", divider = false)
+                if (borrowed) OptionLine(Icons.Default.Category, "Loan type", LoanPurpose.entries, purpose, { it.label }) { purpose = it }
+                if (purpose != LoanPurpose.CASH) MoneyLine(Icons.Default.Payments, "Down payment", downPayment, { downPayment = it }, currencyCode)
+                AccountLine(if (purpose != LoanPurpose.CASH) "Paid from" else if (borrowed) "Received into" else "Paid from", accounts, account) { account = it }
+                DateLine(date, "Start date") { selected ->
+                    date = selected
+                    if (existing == null || firstDueDate.isBefore(selected)) firstDueDate = selected.plusMonths(1)
                 }
-                Text(
-                    if (purpose == LoanPurpose.CASH) "Cash loans add only the cash you choose below."
-                    else "The financed amount becomes debt but is not added to your cash balance.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
-            OutlinedTextField(counterparty, { counterparty = it.take(120) }, label = { Text(if (direction == LoanDirection.BORROWED) "Friend, lender, or bank" else "Person or organisation") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(principal, { principal = it }, label = { Text(if (purpose == LoanPurpose.CASH) "Principal amount" else "Financed amount") }, prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (purpose != LoanPurpose.CASH) {
-                OutlinedTextField(
-                    downPayment, { downPayment = it }, label = { Text("Initial / down payment") },
-                    supportingText = { Text("For a new purchase this is removed from the selected account. For an older purchase choose debt only below so historical cash is not removed again.") },
-                    prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                if (principalMinor != null) Text("Purchase amount tracked: ${money(principalMinor + downPaymentMinor, currencyCode)}", color = MaterialTheme.colorScheme.primary)
-            }
-            DateSelector("Loan start date", date, { selected ->
-                date = selected
-                if (existing == null || firstDueDate.isBefore(selected)) firstDueDate = selected.plusMonths(1)
-            })
-            TextButton(onClick = { showMore = !showMore }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (showMore) "Fewer options" else "More options: ${cashTreatment.label.lowercase()}, ${if (annualBps == null || annualBps == 0) "no interest" else "interest"}")
-            }
-            if (showMore) run {
-                Text("How this loan affects today's money", style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "The remaining debt and the cash you still have are separate. Choose what should change your current account balance.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LoanCashTreatment.entries.filter { purpose == LoanPurpose.CASH || it != LoanCashTreatment.CURRENT_REMAINDER }.forEach { option ->
-                    Surface(
-                        onClick = { cashTreatment = option; cashTreatmentEdited = true },
-                        shape = MaterialTheme.shapes.large,
-                        color = if (cashTreatment == option) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(Modifier.padding(14.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                            RadioButton(selected = cashTreatment == option, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(option.label, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                                Text(
-                                    when (option) {
-                                        LoanCashTreatment.LIABILITY_ONLY -> if (purpose == LoanPurpose.CASH) "Recommended for an older loan. Current cash is unchanged." else "Older financed purchase: track remaining debt without replaying the old down payment."
-                                        LoanCashTreatment.CURRENT_REMAINDER -> "Add only the borrowed cash that is genuinely still available today."
-                                        LoanCashTreatment.FULL_HISTORY -> if (purpose == LoanPurpose.CASH) "Rebuild the original cash and past repayments. Also import related past spending." else "New purchase: record the down payment now; financed principal is debt, never cash."
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-                if (cashTreatment == LoanCashTreatment.CURRENT_REMAINDER) {
-                    OutlinedTextField(
-                        availableCash, { availableCash = it }, label = { Text("Borrowed cash still available today") },
-                        supportingText = { Text("Only this amount is added to ${accounts.firstOrNull { it.id == account }?.name ?: "the selected account"}; the full remaining debt is still tracked.") },
-                        prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true, modifier = Modifier.fillMaxWidth()
+
+            EditorLabel("Repayment")
+            DetailsGroup {
+                OptionLine(Icons.Default.Repeat, "Plan", LoanPlanType.entries, plan, { it.label }, divider = false) { plan = it }
+                if (monthlyPlan) {
+                    TextLine(Icons.Default.DateRange, "Months", months, { months = it.filter(Char::isDigit).take(4) }, placeholder = "12", keyboardType = KeyboardType.Number, isError = term == null || term !in 1..1_200)
+                    MoneyLine(
+                        Icons.Default.Payments, if (plan == LoanPlanType.EMI) "Monthly EMI" else "Monthly payment", monthlyPayment,
+                        { monthlyPayment = it; monthlyPaymentEdited = true }, currencyCode, isError = fixedPayment <= 0,
+                        placeholder = if (emi > 0) minorInput(emi) else "0.00"
                     )
                 }
-            }
-            Text(if (purpose == LoanPurpose.CASH) "Account receiving or sending the principal" else "Repayment / down-payment account", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, account, { account = it })
-            Text("Repayment plan", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(LoanPlanType.entries) { option -> Pill(option.label, plan == option, { plan = option }) } }
-            if (plan == LoanPlanType.EMI || plan == LoanPlanType.MONTHLY) {
-                OutlinedTextField(months, { months = it.filter(Char::isDigit).take(4) }, label = { Text("Term (months)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
-            }
-            if (plan == LoanPlanType.MONTHLY || plan == LoanPlanType.EMI) {
-                OutlinedTextField(
-                    monthlyPayment, { monthlyPayment = it; monthlyPaymentEdited = true },
-                    label = { Text(if (plan == LoanPlanType.EMI) "Actual contractual EMI" else "Stable monthly payment") },
-                    supportingText = { if (plan == LoanPlanType.EMI && emi > 0) Text("Calculated estimate ${money(emi, currencyCode)}; use the lender's exact amount when it differs.") },
-                    prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (showMore || plan == LoanPlanType.EMI || plan == LoanPlanType.MONTHLY) {
-                Text("Interest details", style = MaterialTheme.typography.labelLarge)
-                LoanInterestMode.entries.filter { it != LoanInterestMode.DERIVED_FROM_PAYMENT || plan in setOf(LoanPlanType.MONTHLY, LoanPlanType.EMI) }.forEach { option ->
-                    Surface(
-                        onClick = { interestMode = option },
-                        shape = MaterialTheme.shapes.large,
-                        color = if (interestMode == option) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = interestMode == option, onClick = null)
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(option.label, fontWeight = FontWeight.SemiBold)
-                                Text(when (option) {
-                                    LoanInterestMode.KNOWN_RATE -> "Enter the rate shown by the lender."
-                                    LoanInterestMode.DERIVED_FROM_PAYMENT -> "Venusta estimates the rate from principal, payment, and term."
-                                    LoanInterestMode.VARIABLE_RATE -> "Use the lender's current rate; future balances remain estimates."
-                                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
+                OptionLine(
+                    Icons.Default.Percent, "Interest",
+                    LoanInterestMode.entries.filter { it != LoanInterestMode.DERIVED_FROM_PAYMENT || monthlyPlan },
+                    interestMode, { it.label }
+                ) { interestMode = it }
                 if (interestMode != LoanInterestMode.DERIVED_FROM_PAYMENT) {
-                    OutlinedTextField(
-                        apr, { apr = it },
-                        label = { Text(if (interestMode == LoanInterestMode.VARIABLE_RATE) "Current annual rate (%)" else "Annual interest (APR %)") },
-                        supportingText = { if (interestMode == LoanInterestMode.VARIABLE_RATE) Text("Update this when the lender changes the rate. Past recorded payments are not rewritten.") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()
-                    )
+                    DetailLine(Icons.Default.Percent, if (interestMode == LoanInterestMode.VARIABLE_RATE) "Current rate" else "Annual rate") {
+                        Box(Modifier.width(72.dp)) { LineField(apr, { apr = it }, "0", isError = enteredAnnualBps == null, keyboardType = KeyboardType.Decimal) }
+                        Text(" %", style = MaterialTheme.typography.bodyLarge, color = VenustaVisuals.accents.muted)
+                    }
                 } else {
-                    val totalRepayment = fixedPayment * (term ?: 0)
-                    AppCard(Modifier.fillMaxWidth()) {
-                        Text("Calculated rate", fontWeight = FontWeight.Bold)
-                        if (derivedAnnualBps == null) {
-                            Text("Enter a payment and term whose total is at least the principal amount.", color = MaterialTheme.colorScheme.error)
-                        } else {
-                            Text("Estimated nominal annual rate: ${"%.2f".format(derivedAnnualBps / 100.0)}%", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                            Text("${term ?: 0} × ${money(fixedPayment, currencyCode)} = ${money(totalRepayment, currencyCode)} total; estimated finance cost ${money((totalRepayment - (principalMinor ?: 0)).coerceAtLeast(0), currencyCode)}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    DetailLine(Icons.Default.Calculate, "Rate from payment") {
+                        LineValue(derivedAnnualBps?.let { "${"%.2f".format(it / 100.0)} %" } ?: "Payment too low", prompt = derivedAnnualBps == null)
+                    }
+                }
+                if (plan != LoanPlanType.CUSTOM) DateLine(firstDueDate, if (plan == LoanPlanType.ONE_TIME) "Due" else "First due") { firstDueDate = it }
+                if (plan == LoanPlanType.CUSTOM) {
+                    customRepayments.sortedBy { it.dueEpochDay }.forEach { payment ->
+                        DetailLine(Icons.Default.Event, friendlyDate(LocalDate.ofEpochDay(payment.dueEpochDay))) {
+                            LineValue(money(payment.amountMinor, currencyCode))
+                            IconButton(onClick = { customRepayments = customRepayments.filterNot { it.id == payment.id } }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Close, "Remove repayment", Modifier.size(18.dp))
+                            }
                         }
                     }
-                }
-            }
-            if (plan != LoanPlanType.CUSTOM) DateSelector(if (plan == LoanPlanType.ONE_TIME) "Repayment due date" else "First repayment date", firstDueDate, { firstDueDate = it })
-            if (plan == LoanPlanType.CUSTOM) {
-                Text("Custom repayment dates", style = MaterialTheme.typography.labelLarge)
-                customRepayments.sortedBy { it.dueEpochDay }.forEach { payment ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("${LocalDate.ofEpochDay(payment.dueEpochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy"))} • ${money(payment.amountMinor, currencyCode)}", modifier = Modifier.weight(1f))
-                        IconButton(onClick = { customRepayments = customRepayments.filterNot { it.id == payment.id } }) { Icon(Icons.Default.DeleteOutline, "Remove repayment") }
+                    DetailLine(Icons.Default.Add, "Add a repayment", onClick = { addingCustom = true }) {
+                        LineValue(if (customRepayments.isEmpty()) "Needed" else "${customRepayments.size} set", prompt = customRepayments.isEmpty())
                     }
                 }
-                OutlinedButton(onClick = { addingCustom = true }, modifier = Modifier.fillMaxWidth()) { Text("Add repayment date and amount") }
+                OptionLine(Icons.Default.NotificationsActive, "Remind me", listOf(1, 3), reminderDays, { if (it == 1) "1 day before" else "$it days before" }) { reminderDays = it }
             }
-            Text("Reminder", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("1 day before", reminderDays == 1, { reminderDays = 1 })
-                Pill("3 days before", reminderDays == 3, { reminderDays = 3 })
+            if (interestMode == LoanInterestMode.DERIVED_FROM_PAYMENT && derivedAnnualBps != null) {
+                val totalRepayment = fixedPayment * (term ?: 0)
+                EditorHint("${term ?: 0} × ${money(fixedPayment, currencyCode)} = ${money(totalRepayment, currencyCode)}; about ${money((totalRepayment - (principalMinor ?: 0)).coerceAtLeast(0), currencyCode)} in interest.")
+            } else if (plan == LoanPlanType.EMI && emi > 0 && fixedPayment != emi) {
+                EditorHint("Calculated EMI is ${money(emi, currencyCode)}. Keep the lender's exact amount if it differs.")
             }
-            if (existing == null && (plan == LoanPlanType.MONTHLY || plan == LoanPlanType.EMI)) {
-                OutlinedTextField(
-                    paidInstallments, { paidInstallments = it.filter(Char::isDigit).take(4); paidInstallmentsEdited = true },
-                    label = { Text("Past instalments confirmed paid") },
-                    supportingText = { Text("$dueByToday instalment(s) were due by today. Due does not prove paid, so check this number before saving.") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-                estimatedRemaining?.let {
-                    Text("Estimated remaining principal: ${money(it, currencyCode)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+
+            EditorLabel("Today's money")
+            DetailsGroup {
+                OptionLine(
+                    Icons.Default.AccountBalanceWallet, "Cash effect",
+                    LoanCashTreatment.entries.filter { purpose == LoanPurpose.CASH || it != LoanCashTreatment.CURRENT_REMAINDER },
+                    cashTreatment, { it.label }, divider = false
+                ) { cashTreatment = it; cashTreatmentEdited = true }
+                if (cashTreatment == LoanCashTreatment.CURRENT_REMAINDER) {
+                    MoneyLine(Icons.Default.Savings, "Still have", availableCash, { availableCash = it }, currencyCode, isError = principalMinor != null && availableCashMinor !in 0..principalMinor)
                 }
+                if (existing == null && monthlyPlan) {
+                    TextLine(Icons.Default.TaskAlt, "Already paid", paidInstallments, { paidInstallments = it.filter(Char::isDigit).take(4); paidInstallmentsEdited = true }, placeholder = "0", keyboardType = KeyboardType.Number)
+                }
+                if (date.isBefore(LocalDate.now()) || existing?.reconciledBalanceMinor != null) {
+                    MoneyLine(Icons.Default.Balance, "Lender says", reconciledBalance, { reconciledBalance = it }, currencyCode, placeholder = "Optional")
+                }
+                NoteLine(note, { note = it })
             }
-            if (date.isBefore(LocalDate.now()) || existing?.reconciledBalanceMinor != null) {
-                OutlinedTextField(
-                    reconciledBalance, { reconciledBalance = it },
-                    label = { Text("Current lender balance (optional)") },
-                    supportingText = { Text("Enter the lender's current outstanding figure to override the estimate from this date onward.") },
-                    prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true, modifier = Modifier.fillMaxWidth()
-                )
-            }
-            OutlinedTextField(note, { note = it.take(2_000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
+            EditorHint(
+                when (cashTreatment) {
+                    LoanCashTreatment.LIABILITY_ONLY -> if (purpose == LoanPurpose.CASH) "Tracks the debt only; your cash today stays the same. Best for an older loan." else "Tracks the debt only; the old down payment is not taken again."
+                    LoanCashTreatment.CURRENT_REMAINDER -> "Adds only the borrowed cash you still have to ${accounts.firstOrNull { it.id == account }?.name ?: "the account"}."
+                    LoanCashTreatment.FULL_HISTORY -> if (purpose == LoanPurpose.CASH) "Adds the full amount to the account and replays past repayments." else "Takes the down payment from the account now."
+                } + if (existing == null && monthlyPlan) " $dueByToday instalment(s) were due by today" + (estimatedRemaining?.let { "; about ${money(it, currencyCode)} left." } ?: ".") else ""
+            )
         }
     }
 
@@ -795,30 +826,55 @@ fun LoanPaymentEditorSheet(
     val available = outstandingMinor + (existing?.principalMinor ?: 0L)
     val valid = totalMinor?.let { it > 0 } == true && principalMinor != null && interestMinor != null && principalMinor >= 0 && interestMinor >= 0 && principalMinor + interestMinor == totalMinor && principalMinor <= available
 
-    ProtectedEntrySheet() {
+    ProtectedEntrySheet(onDismiss) {
         EditorSheetContent(
             draft = draft, editing = existing != null, onDismiss = onDismiss,
             title = if (existing == null) "Record loan payment" else "Edit loan payment",
-            actionLabel = if (existing == null) "Save payment" else "Save changes",
+            actionLabel = if (existing == null) totalMinor?.takeIf { it > 0 }?.let { "Save ${money(it, currencyCode)}" } ?: "Save payment" else "Save changes",
             actionEnabled = valid,
             onAction = { onSave(LoanPaymentDraft(totalMinor!!, principalMinor!!, interestMinor!!, account, date, note, existing?.scheduledDueEpochDay ?: scheduledDueDate?.toEpochDay())) }
         ) {
-            Text("${loan.counterparty} • ${loan.planType.label}", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            Text("Outstanding principal: ${money(available, currencyCode)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            scheduledDueDate?.let { Text("Scheduled due: ${it.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))}", color = MaterialTheme.colorScheme.primary) }
-            OutlinedTextField(total, { total = it }, label = { Text("Total payment") }, prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(principal, { principal = it }, label = { Text("Principal part") }, prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(interest, { interest = it }, label = { Text("Interest part") }, prefix = { Text("$currencyCode ") }, supportingText = { Text("Principal + interest must equal total. Interest is the report expense/income.") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Payment account", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, account, { account = it })
-            OutlinedTextField(note, { note = it.take(2_000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-            DateSelector("Payment date", date, { date = it })
+            val accents = VenustaVisuals.accents
+            Text(
+                "${loan.counterparty} · ${loan.planType.label} · ${money(available, currencyCode)} left" +
+                    (scheduledDueDate?.let { " · due ${friendlyDate(it)}" } ?: ""),
+                style = MaterialTheme.typography.bodyMedium, color = accents.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+            )
+            // The parts follow the total, and each part follows the other, so they always add up.
+            AmountHero(total, { value ->
+                total = value
+                val t = parseMinor(value) ?: return@AmountHero
+                val i = (parseMinor(interest) ?: 0L).coerceAtMost(t)
+                val p = (t - i).coerceAtMost(available)
+                principal = minorInput(p); interest = minorInput(t - p)
+            }, currencyCode, isError = total.isNotBlank() && (totalMinor ?: 0L) <= 0, focusOnOpen = existing == null && total.isBlank())
+            DetailsGroup {
+                MoneyLine(Icons.Default.AccountBalance, "Principal", principal, { value ->
+                    principal = value
+                    val t = totalMinor; val p = parseMinor(value)
+                    if (t != null && p != null && p <= t) interest = minorInput(t - p)
+                }, currencyCode, isError = principalMinor == null || principalMinor > available, divider = false)
+                MoneyLine(Icons.Default.Percent, "Interest", interest, { value ->
+                    interest = value
+                    val t = totalMinor; val i = parseMinor(value)
+                    if (t != null && i != null && i <= t) principal = minorInput(t - i)
+                }, currencyCode, isError = interestMinor == null)
+                AccountLine(if (loan.direction == LoanDirection.BORROWED) "Paid from" else "Received into", accounts, account) { account = it }
+                DateLine(date) { date = it }
+                NoteLine(note, { note = it })
+            }
+            when {
+                principalMinor != null && principalMinor > available -> EditorHint("Principal is more than the ${money(available, currencyCode)} left.", error = true)
+                totalMinor != null && principalMinor != null && interestMinor != null && principalMinor + interestMinor != totalMinor ->
+                    EditorHint("Principal and interest must add up to the total.", error = true)
+                else -> EditorHint("Interest counts as ${if (loan.direction == LoanDirection.BORROWED) "spending" else "income"}; principal only pays down the loan.")
+            }
         }
     }
 }
 
 @Composable
-fun TransferDialog(accounts: List<FinancialAccount>, existing: AccountTransfer? = null, onDismiss: () -> Unit, onSave: (Long, String, String, LocalDate, String) -> Unit) {
+fun TransferDialog(accounts: List<FinancialAccount>, existing: AccountTransfer? = null, currencyCode: String = "EUR", onDismiss: () -> Unit, onSave: (Long, String, String, LocalDate, String) -> Unit) {
     val draft = rememberEntryDraft("transfer", existing?.id)
     var amount by draft.remember("amount") { mutableStateOf(existing?.let { minorInput(it.amountMinor) }.orEmpty()) }
     val active = accounts.filter { it.active }
@@ -826,18 +882,39 @@ fun TransferDialog(accounts: List<FinancialAccount>, existing: AccountTransfer? 
     var to by draft.remember("to") { mutableStateOf(existing?.toAccount ?: active.drop(1).firstOrNull()?.id ?: DEFAULT_CASH_ACCOUNT_ID) }
     var note by draft.remember("note") { mutableStateOf(existing?.note.orEmpty()) }
     var date by draft.remember("date") { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.epochDay) } ?: LocalDate.now()) }
-    AlertDialog(onDismissRequest = {}, title = { EntryEditorHeader(if (existing == null) "Move money" else "Edit transfer", draft, existing != null, onDismiss) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("A transfer changes account balances but does not count as income or spending.", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(amount, { amount = it }, label = { Text("Amount") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-            Text("From", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, from, { from = it })
-            Text("To", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, to, { to = it })
-            OutlinedTextField(note, { note = it.take(2000) }, label = { Text("Note (optional)") })
-            DateSelector("Transfer date", date, { date = it })
+    val validAmount = parseMinor(amount)?.let { it > 0 } == true
+    ProtectedEntrySheet(onDismiss) {
+        EditorSheetContent(
+            draft = draft, editing = existing != null, onDismiss = onDismiss,
+            title = if (existing == null) "Move money" else "Edit transfer",
+            actionLabel = when {
+                existing != null -> "Save changes"
+                validAmount -> "Move ${money(parseMinor(amount)!!, currencyCode)}"
+                else -> "Move"
+            },
+            actionEnabled = validAmount && from != to,
+            onAction = { onSave(parseMinor(amount)!!, from, to, date, note); onDismiss() }
+        ) {
+            AmountHero(amount, { amount = it }, currencyCode, isError = amount.isNotBlank() && !validAmount, focusOnOpen = existing == null && amount.isBlank())
+            EditorHint(
+                if (from == to) "Pick two different accounts." else "Moves money between your accounts. It is not income or spending.",
+                error = from == to
+            )
+            DetailsGroup {
+                AccountLine("From", accounts, from, divider = false) { from = it }
+                Box {
+                    AccountLine("To", accounts, to) { to = it }
+                    // Swap sits on the divider between the two accounts.
+                    FilledTonalIconButton(
+                        onClick = { val old = from; from = to; to = old },
+                        modifier = Modifier.align(Alignment.TopCenter).offset(y = (-18).dp).size(36.dp)
+                    ) { Icon(Icons.Default.SwapVert, "Swap accounts", Modifier.size(18.dp)) }
+                }
+                DateLine(date) { date = it }
+                NoteLine(note, { note = it })
+            }
         }
-    }, confirmButton = { TextButton(enabled = parseMinor(amount)?.let { it > 0 } == true && from != to, onClick = { draft.save { onSave(parseMinor(amount)!!, from, to, date, note) }; onDismiss() }) { Text("Save") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } })
+    }
 }
 
 data class ScheduledPaymentDraft(
@@ -894,43 +971,41 @@ fun ScheduledPaymentEditorSheet(
     }
     val valid = title.isNotBlank() && parsedAmount?.let { it > 0 } == true && resolvedInterval.first in 1..10_000
 
-    ProtectedEntrySheet() {
+    ProtectedEntrySheet(onDismiss) {
         EditorSheetContent(
             draft = draft, editing = existing != null, onDismiss = onDismiss,
             title = if (existing == null) "New scheduled payment" else "Edit scheduled payment",
-            actionLabel = if (existing == null) "Save schedule" else "Save changes",
+            actionLabel = if (existing == null) parsedAmount?.takeIf { it > 0 }?.let { "Schedule ${money(it, currencyCode)}" } ?: "Save schedule" else "Save changes",
             actionEnabled = valid,
             onAction = { onSave(ScheduledPaymentDraft(title, parsedAmount!!, category, account, startDate, resolvedInterval.first, resolvedInterval.second, reminderDays, note, active)) }
         ) {
-            Text("A schedule is a reminder only. It reduces your balance and counts as spending after you mark the payment as paid.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(title, { title = it.take(160) }, label = { Text("Subscription or payment name") }, placeholder = { Text("Internet bill") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(amount, { amount = it }, label = { Text("Expected amount") }, prefix = { Text("$currencyCode ") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Category", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(categories) { Pill(it, category == it, { category = it }) } }
-            Text("Payment account", style = MaterialTheme.typography.labelLarge)
-            AccountPills(accounts, account, { account = it })
-            Text("Repeats", style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(SchedulePreset.entries) { Pill(it.label, preset == it, { preset = it }) } }
-            if (preset == SchedulePreset.CUSTOM) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(intervalCount, { intervalCount = it.filter(Char::isDigit).take(5) }, label = { Text("Every") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.weight(.8f))
-                    Column(Modifier.weight(1.2f)) {
-                        Text("Interval", style = MaterialTheme.typography.labelSmall)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(ScheduleIntervalUnit.entries) { Pill(it.label, intervalUnit == it, { intervalUnit = it }) } }
+            AmountHero(amount, { amount = it }, currencyCode, isError = amount.isNotBlank() && parsedAmount?.let { it > 0 } != true, focusOnOpen = existing == null && amount.isBlank())
+            EditorHint("A reminder only. It counts as spending when you mark it paid.")
+            DetailsGroup {
+                TextLine(Icons.Default.Label, "Name", title, { title = it.take(160) }, placeholder = "Internet bill", divider = false)
+                CategoryLine(categories, category) { category = it }
+                AccountLine("Paid from", accounts, account) { account = it }
+            }
+            DetailsGroup {
+                OptionLine(Icons.Default.Repeat, "Repeats", SchedulePreset.entries, preset, { it.label }, divider = false) { preset = it }
+                if (preset == SchedulePreset.CUSTOM) {
+                    DetailLine(Icons.Default.Tune, "Every") {
+                        Box(Modifier.width(56.dp)) {
+                            LineField(intervalCount, { intervalCount = it.filter(Char::isDigit).take(5) }, "1", isError = customCount == null || customCount < 1, keyboardType = KeyboardType.Number)
+                        }
+                        var unitOpen by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick = { unitOpen = true }) { Text(intervalUnit.label) }
+                            DropdownMenu(unitOpen, { unitOpen = false }) {
+                                ScheduleIntervalUnit.entries.forEach { unit -> DropdownMenuItem(text = { Text(unit.label) }, onClick = { intervalUnit = unit; unitOpen = false }) }
+                            }
+                        }
                     }
                 }
-            }
-            DateSelector("First due date", startDate, { startDate = it })
-            Text("Reminder", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("1 day before", reminderDays == 1, { reminderDays = 1 })
-                Pill("3 days before", reminderDays == 3, { reminderDays = 3 })
-            }
-            OutlinedTextField(note, { note = it.take(2_000) }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-            if (existing != null) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Switch(active, { active = it })
-                Spacer(Modifier.width(10.dp))
-                Text(if (active) "Reminders active" else "Schedule paused")
+                DateLine(startDate, "First due") { startDate = it }
+                OptionLine(Icons.Default.NotificationsActive, "Remind me", listOf(1, 3), reminderDays, { if (it == 1) "1 day before" else "$it days before" }) { reminderDays = it }
+                NoteLine(note, { note = it })
+                if (existing != null) SwitchLine(Icons.Default.PauseCircle, if (active) "Reminders on" else "Paused", active, { active = it })
             }
         }
     }

@@ -34,7 +34,9 @@ data class FinanceActivity(
     val loanId: String? = null,
     val loanPaymentId: String? = null,
     val investmentId: String? = null,
-    val investmentEntryId: String? = null
+    val investmentEntryId: String? = null,
+    /** For display only: money that moved without changing the total, such as a transfer between own accounts. */
+    val movedAmountMinor: Long = 0L
 )
 
 fun personalLedgerBalance(state: FinanceState): Long = state.transactions.sumOf {
@@ -282,6 +284,7 @@ fun financeActivity(state: FinanceState): List<FinanceActivity> = buildList {
                 title = "${state.accountName(transfer.fromAccount)} → ${state.accountName(transfer.toAccount)}",
                 subtitle = transfer.note.ifBlank { "Account transfer" },
                 signedAmountMinor = 0L,
+                movedAmountMinor = transfer.amountMinor,
                 searchableText = "${state.accountName(transfer.fromAccount)} ${state.accountName(transfer.toAccount)} ${transfer.note} transfer withdrew deposited",
                 transferId = transfer.id
             )

@@ -37,19 +37,25 @@ Home shows three figures at the top: **Overall**, **Personal** and **Owed to you
 
 **Upcoming payments** appears immediately below the balance when enabled. It combines overdue/next loan repayments with active subscriptions and scheduled payments. If tomorrow's outgoing total is larger than Overall, Home displays a warning. Open Settings from Home's top-right button, then open **Appearance & Home** to independently hide upcoming payments, investments, account balances, cards/liabilities, loans, subscriptions, budgets, or the spending chart without deleting data.
 
-The Home donut uses the same spending definition. Tap it to open all categories, tap one category to expand it, and inspect every included transaction or invoice item. **Available by account** shows how Overall is distributed across your own named bank, cash, savings, card, wallet, and other accounts. The Loans card separately explains liabilities, receivables, accrued interest, and their effect on Personal.
+The Home spending chart uses the same spending definition: one stacked bar, then the top five categories with amount and share, and the rest as Other. Tap it to open all categories, tap one category to expand it, and inspect every included transaction or invoice item. **Available by account** shows how Overall is distributed across your own named bank, cash, savings, card, wallet, and other accounts. The Loans card separately explains liabilities, receivables, accrued interest, and their effect on Personal.
 
 ## Adding an entry
 
-Tap **Add** on Home or Activity, then choose:
+Tap **Add** on Home or Activity. Three quick tiles sit on top:
 
-- **Personal expense or income** for a normal entry.
-- **Scan an invoice** for private image/PDF reading and one itemized parent payment.
-- **Shared group** to choose a group and record either shared expense or shared income.
-- **Expense set** to choose a private named collection before entering the transaction.
-- **Move between accounts** for a withdrawal, deposit, or another internal transfer.
-- **Loan or financed purchase** for cash borrowing/lending, vehicle finance, product EMI, and other financed purchases.
-- **Subscription or scheduled payment** for monthly, quarterly, yearly, or custom repeating reminders.
+- **Expense or income** for a normal entry.
+- **Scan a receipt** for private image/PDF reading and one itemized parent payment.
+- **Move money** for a withdrawal, deposit, or another internal transfer.
+
+Below them, grouped rows:
+
+| Group | Rows |
+|---|---|
+| Share | Shared group (shared expense or income); Expense set (a private named collection) |
+| Plan ahead | Loan or financed purchase; Subscription or scheduled payment |
+| Build wealth | Investment or startup |
+
+Every editor uses the same layout: the amount on top, then rows such as Category, Account and Date. Category and account rows open a searchable picker with recent choices first. **Clear** empties the form with a five-second Undo. Swipe the sheet down or press Back to close it; the draft is kept until you save or clear it.
 
 All current editors provide a full date picker, so entries and loans can be recorded for any past or future date rather than only Today or Yesterday. A normal personal transaction can optionally store a time, payment method, and item allocations; item totals must exactly equal the one parent transaction total.
 
@@ -66,6 +72,27 @@ Saving creates one normal parent transaction in one atomic update. The parent al
 Bundled OCR and deterministic matching require no additional app. To improve ambiguous items on a capable phone, install the separate Nimbus AI Runtime APK and download or import a compatible `.litertlm` model there. LiteRT-LM and model storage remain outside Finance; the runtime tries GPU acceleration and retries on CPU. Removing the runtime never removes invoice transactions or disables OCR.
 
 Tap any Activity row to open its explanation sheet. It starts with **What this means**, a plain-language description of what happened in real life. The amount at the top is explicitly labelled as Cash change, Amount moved, or Your share so it is not mistaken for a different total. The remaining sections answer **What happened**, **What changed on Home**, **Where it appears**, or the equivalent group/loan question. Exact rows then show account cash, Overall, Personal, group balance, report cycle, principal, interest, and amount still owed without requiring the user to understand ledger terminology. Edit and Delete remain available at the bottom. Personal and expense-set entries, shared expenses/income, account transfers, settlements, loans, and loan payments all use the same route. Deleting a shared entry or settlement removes it for authorized members after synchronization.
+
+## The assistant
+
+Ask about your money in plain words, or tell the assistant what to record or change. Finance calculates every amount; the model only chooses tools and writes the reply.
+
+| You say | What happens |
+|---|---|
+| "Spent 12 on lunch with cash" | An expense card; tap **Save** |
+| "Got 400 from A, repay in 6 months" | A loan card, not income |
+| "Add a 30 pizza in Flatmates, I paid, split with Alex" | A shared-expense card showing each person's share |
+| "The lunch on 10 December was 28, not 32" | An edit card: each changed field, old value struck through; tap **Save change** |
+| "Delete the shoes purchase" | A delete card in red; tap **Delete** |
+| "Set a food budget of 300 a month" | A budget card |
+| "Switch to dark mode" or "Hide the loans panel" | Changes at once |
+| "Turn off the app lock" | Refused: security settings stay in Settings |
+
+- Nothing in the ledger changes until you tap its card.
+- Every assistant change shows **Undo** in the chat. Undo works until you clear the chat, also after a restart. It refuses when the record was changed again since.
+- The assistant may change your name, currency, colour, light or dark mode, month start day, receipt scanner and Home panels. Sign-in, server, sync, backups, app lock and erasing data stay with you.
+- A loan's amounts and dates change only in the Loans editor; the assistant changes its person and note.
+- The model never sees your notes. To find an entry by its note in another language, name its amount, such as "the 2.40 transport entry".
 
 ## Borrowing, lending, and repayment
 
@@ -147,4 +174,4 @@ Reports open in **Cash flow** mode so monthly affordability is visible directly:
 
 ## Phone layout and Back behavior
 
-Long filters scroll horizontally instead of wrapping. The shared icon-led page headers, descriptive section headers, bordered low-elevation cards, action tiles, consistent detail headers and categorized Add sheet use one visual hierarchy. The five phone destinations sit inside a compact floating glass overlay with a translucent body, thin theme-coloured rim, and accent glow rather than a black elevation border. Main-page content scrolls visibly behind the overlay, while extra scroll-end clearance lets the final card move fully above it. Each destination owns the same width and only the active icon receives a true circular highlight; labels remain outside the circle. Invest is a direct bottom destination; Settings opens from Home's top-right action. Settings begins with a compact category index whose headers have deliberate breathing room before their cards, then opens focused internal pages; Android Back returns to that index before leaving Settings. AI assistant controls and invoice intelligence live only under **Advanced options**. The assistant sparkle action appears on every primary destination except Settings and remains visually separated above the dock. The assistant message composer uses the same floating translucent treatment and an accent-coloured glow. The Add sheet scrolls within a safe-height container, reserves the phone navigation inset, and consumes top-edge downward drags so normal list scrolling cannot accidentally dismiss it. A standard 16 dp gap separates a section title/description from its content card, including Upcoming Payments. Entry forms scroll while the labelled Save button remains fixed above the keyboard and phone navigation area, including when files are attached. Invoice capture requests camera permission before launching the camera. From Activity, Reports, Invest, Groups, or the Settings index, the Android Back button returns to Home. Back from Home closes the app normally.
+Long filters scroll horizontally instead of wrapping. The shared icon-led page headers, descriptive section headers, bordered low-elevation cards, action tiles, consistent detail headers and categorized Add sheet use one visual hierarchy. The five phone destinations sit inside a compact floating glass overlay with a translucent body, thin theme-coloured rim, and accent glow rather than a black elevation border. Main-page content scrolls visibly behind the overlay, while extra scroll-end clearance lets the final card move fully above it. Each destination owns the same width and only the active icon receives a true circular highlight; labels remain outside the circle. Invest is a direct bottom destination; Settings opens from Home's top-right action. Settings begins with a compact category index whose headers have deliberate breathing room before their cards, then opens focused internal pages; Android Back returns to that index before leaving Settings. AI assistant controls and invoice intelligence live only under **Advanced options**. The assistant sparkle action appears on every primary destination except Settings and remains visually separated above the dock. The assistant message composer uses the same floating translucent treatment and an accent-coloured glow. The Add sheet scrolls within a safe-height container and reserves the phone navigation inset. Every bottom sheet closes with a downward swipe or Back, and an editor keeps its draft when closed; the invoice scanner stays open while a scan runs. A standard 16 dp gap separates a section title/description from its content card, including Upcoming Payments. Entry forms scroll while the labelled Save button remains fixed above the keyboard and phone navigation area, including when files are attached. Invoice capture requests camera permission before launching the camera. From Activity, Reports, Invest, Groups, or the Settings index, the Android Back button returns to Home. Back from Home closes the app normally.

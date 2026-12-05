@@ -15,6 +15,15 @@ Each version lists what was added, changed, fixed and removed.
 - The assistant starts each chat with a short ledger overview: accounts and balances, loans, investments, groups and categories, all calculated by the app.
 - Attach an invoice photo in the assistant chat. Finance reads it, shows the entry on a card, and opens the full review when any detail is uncertain.
 - Invoice photos are read twice, by the vision model and by OCR, when the AI runtime is installed. The card shows when both reads found the same total.
+- One message can hold several entries ("tea 2 and cake 4"); each gets its own card.
+- Assistant cards for transfers, loan payments, investments, shared expenses, settlements, scheduled payments and budgets.
+- Edit or delete any saved entry from the chat. The card shows each field as it is and as it will be; a delete is red and needs a tap.
+- The assistant changes basic settings at once: name, currency, colour, light or dark mode, month start day, receipt scanner and Home panels. Security settings stay in Settings.
+- Undo for every assistant change, kept with the chat message until the chat is cleared. Undo refuses when the record was changed again since.
+- A saved entry shows in the chat as a card read from the ledger, with Edit.
+- A ring in the chat header shows how full the model's context is; tap it for the session telemetry. Settings can hide it.
+- The Venusta logo on the Home header, and a one-colour notification icon.
+- `server/scripts/venusta.py` sets up and runs the server on Windows and Linux: `setup`, `status`, `address`, `dashboard`, `add-model`, `backup`, `copy-backup`, `restore-drill`. It builds the server in a JDK 17 container when the computer has no JDK 17.
 
 ### Changed
 
@@ -25,7 +34,13 @@ Each version lists what was added, changed, fixed and removed.
 - Rows show a category icon; spending is shown in plain text and income in green.
 - Finance app, server and docs are one public repository under Apache-2.0. The on-device AI runtime has its own repository.
 - Release APKs are GitHub Release files, not tracked files.
-- The assistant can prepare entries for you to save. It still cannot change settings or existing records.
+- Every entry editor uses one layout: the amount on top, then rows for category, account, date and the rest. Category and account open a searchable picker with recent choices first. Clear has a five-second Undo instead of a confirmation.
+- The Add sheet has three quick tiles (expense or income, scan a receipt, move money) and grouped rows below.
+- The Home spending donut is replaced by a stacked bar with the top five categories in aligned rows.
+- Bottom sheets close with a downward swipe or Back, and an editor keeps its draft when closed.
+- Activity searches match an exact amount, so "2.40" finds an entry whose note is in another language.
+- An entry from the chat with no account named goes to the main Bank account, not the first account in the list.
+- On the private server, session telemetry shows "Private server model".
 - The assistant's default context is 8,192 tokens.
 - A sync change the server refuses is held aside and shown; other changes and new records from the server still sync.
 
@@ -51,6 +66,10 @@ Each version lists what was added, changed, fixed and removed.
 - A double tap on Send in the assistant no longer sends the message twice.
 - Two parallel token refreshes no longer sign the phone out.
 - A change still waiting to sync is no longer overwritten by an older change from the server.
+- "Spent 12 on lunch with cash" no longer gets a "recorded" reply without a card.
+- A transfer shows its amount in Activity and on Home.
+- The assistant renews an expired sign-in instead of failing with "A valid access token is required".
+- The invoice scanner stays open while a scan runs.
 
 **Server**
 
@@ -63,6 +82,13 @@ Each version lists what was added, changed, fixed and removed.
 - Login takes the same time for an unknown user as for a wrong password.
 - The group-invitation rate limit no longer resets with each new guess.
 - An unreachable private model returns 503; a stalled model stream ends after 2 minutes with an error event.
+- The inference status check starts loading the selected model, so the assistant no longer stays at "preparing" after the model was unloaded.
+- The restore drill uses the project's own PostgreSQL image, so it needs no image download.
+
+### Removed
+
+- The PowerShell setup scripts that `venusta.py` replaces: `setup-server.ps1`, `server-status.ps1`, `get-server-address.ps1`, `open-dashboard.ps1`, `create-backup.ps1`, `copy-verified-backup.ps1`, `restore-drill.ps1`.
+- The assistant no longer offers `propose_entry`; the `add_*` tools replace it. Calls to the old name still work.
 
 ## 1.0.0
 

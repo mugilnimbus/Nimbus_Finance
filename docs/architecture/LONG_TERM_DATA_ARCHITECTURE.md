@@ -27,7 +27,7 @@ Pure JSON aggregate storage is not the long-term target. Pure event sourcing is 
 7. **Local-first remains mandatory.** Screens read Room only, and a valid local command succeeds without waiting for a server.
 8. **One currency never balances against another implicitly.** A first release may permit one currency per book; later foreign exchange must use explicit rate and conversion entries.
 9. **Scope is structural.** Personal, group, and business data carry a book and authorization scope in the database, not only in UI filters.
-10. **AI is not a financial source of truth.** Every assistant turn is interpreted by the selected local model, but the assistant receives read-only typed query tools. Deterministic Finance code filters, calculates, and returns financial facts; the model only chooses a tool and writes the final natural-language answer.
+10. **AI is not a financial source of truth.** Every assistant turn is interpreted by the selected local model, but the assistant receives typed query tools and change tools whose changes run only after the user confirms them. Deterministic Finance code filters, calculates, and returns financial facts; the model only chooses a tool and writes the final natural-language answer.
 
 ## 2. Canonical type and naming rules
 
@@ -178,7 +178,7 @@ Client and server do not need byte-identical table layouts. They do need the sam
 
 ## 7. Assistant storage and query boundary
 
-The embedded finance assistant receives no raw SQL, repository object, or mutation capability. Every natural-language user turn goes through the selected local model; there is no keyword/rule-based intent matcher or parallel deterministic intent-routing path. The local model calls a small versioned allowlist of typed, read-only Finance queries and produces the final conversational answer after receiving the result.
+The embedded finance assistant receives no raw SQL, repository object, or direct mutation capability; its change tools return unsaved changes that the user confirms. Every natural-language user turn goes through the selected local model; there is no keyword/rule-based intent matcher or parallel deterministic intent-routing path. The local model calls a small versioned allowlist of typed Finance queries and change tools and produces the final conversational answer after receiving the result.
 
 Local encrypted tables are separate from finance truth:
 

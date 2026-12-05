@@ -197,6 +197,7 @@ private fun SharedGroupDetail(
         customExpenseCategories = state.categories.filter { it.type == TransactionType.EXPENSE && it.active }.map { it.name },
         customIncomeCategories = state.categories.filter { it.type == TransactionType.INCOME && it.active }.map { it.name },
         existing = editing,
+        currencyCode = state.currencyCode,
         onDismiss = { addEntry = false; editing = null }
     ) { draft -> onSaveEntry(editing, draft); addEntry = false; editing = null }
     settleDebt?.let { debt -> SettlementDialog(debt, state.currencyCode, state.ownerName, state.financialAccounts, { settleDebt = null }) { amount, account -> onSettle(debt.from, debt.to, amount, account) } }

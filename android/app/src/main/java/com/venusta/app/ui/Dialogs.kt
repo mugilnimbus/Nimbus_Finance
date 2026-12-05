@@ -1,5 +1,7 @@
 package com.venusta.app.ui
 
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyRow
@@ -56,25 +58,30 @@ fun CreateGroupDialog(owner: String, onDismiss: () -> Unit, onSave: (String, Lis
 
 @Composable
 fun SettlementDialog(debt: Debt, currency: String, ownerName: String, accounts: List<FinancialAccount>, onDismiss: () -> Unit, onSave: (Long, String?) -> Unit) {
-    var amount by remember { mutableStateOf(minorInput(debt.amountMinor)) }
-    var account by remember { mutableStateOf(accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
+    val draft = rememberEntryDraft("settle", null, "${debt.from}>${debt.to}")
+    var amount by draft.remember("amount") { mutableStateOf(minorInput(debt.amountMinor)) }
+    var account by draft.remember("account") { mutableStateOf(accounts.firstOrNull { it.active }?.id ?: DEFAULT_BANK_ACCOUNT_ID) }
     val ownerInvolved = ownerName == debt.from || ownerName == debt.to
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Record settlement") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (debt.from == ownerName) "You pay ${debt.to}" else "${debt.from} pays ${if (debt.to == ownerName) "you" else debt.to}")
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                if (ownerInvolved) {
-                    Text(if (ownerName == debt.from) "Paid from" else "Received in", style = MaterialTheme.typography.labelLarge)
-                    AccountPills(accounts, account, { account = it })
-                }
+    val amountMinor = parseMinor(amount)
+    val valid = amountMinor?.let { it > 0 && it <= debt.amountMinor } == true
+    ProtectedEntrySheet(onDismiss) {
+        EditorSheetContent(
+            draft = draft, editing = false, onDismiss = onDismiss, title = "Settle up",
+            actionLabel = if (valid) "Record ${money(amountMinor!!, currency)}" else "Record",
+            actionEnabled = valid,
+            onAction = { onSave(amountMinor!!, account.takeIf { ownerInvolved }); onDismiss() }
+        ) {
+            AmountHero(amount, { amount = it }, currency, isError = amount.isNotBlank() && !valid)
+            EditorHint(
+                (if (debt.from == ownerName) "You pay ${debt.to}" else "${debt.from} pays ${if (debt.to == ownerName) "you" else debt.to}") +
+                    " · ${money(debt.amountMinor, currency)} owed",
+                error = amountMinor != null && amountMinor > debt.amountMinor
+            )
+            if (ownerInvolved) DetailsGroup {
+                AccountLine(if (ownerName == debt.from) "Paid from" else "Received into", accounts, account, divider = false) { account = it }
             }
-        },
-        confirmButton = { TextButton(enabled = parseMinor(amount)?.let { it > 0 && it <= debt.amountMinor } == true, onClick = { onSave(parseMinor(amount)!!, account.takeIf { ownerInvolved }); onDismiss() }) { Text("Record") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        }
+    }
 }
 
 @Composable
@@ -87,24 +94,21 @@ fun SettlementEditorDialog(group: FriendGroup, existing: Settlement, currency: S
     var account by draft.remember("account") { mutableStateOf(existing.account?.takeIf { id -> accounts.any { it.id == id } } ?: DEFAULT_BANK_ACCOUNT_ID) }
     val ownerInvolved = ownerName == from || ownerName == to
     val valid = from != to && parseMinor(amount)?.let { it > 0 } == true
-    AlertDialog(
-        onDismissRequest = {},
-        title = { EntryEditorHeader("Edit settlement", draft, true, onDismiss) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Paid by", style = MaterialTheme.typography.labelLarge)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(group.members) { Pill(it, from == it, { from = it }) } }
-                Text("Paid to", style = MaterialTheme.typography.labelLarge)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(group.members) { Pill(it, to == it, { to = it }) } }
-                OutlinedTextField(amount, { amount = it }, label = { Text("Amount ($currency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                DateSelector("Settlement date", date, { date = it })
-                if (ownerInvolved) {
-                    Text(if (ownerName == from) "Paid from" else "Received in", style = MaterialTheme.typography.labelLarge)
-                    AccountPills(accounts, account, { account = it })
-                }
+    val members = remember(group.members) { group.members.map { PickerChoice(it, it, Icons.Default.Person) } }
+    ProtectedEntrySheet(onDismiss) {
+        EditorSheetContent(
+            draft = draft, editing = true, onDismiss = onDismiss, title = "Edit settlement",
+            actionLabel = "Save changes", actionEnabled = valid,
+            onAction = { onSave(from, to, parseMinor(amount)!!, date, account.takeIf { ownerInvolved }); onDismiss() }
+        ) {
+            AmountHero(amount, { amount = it }, currency, isError = amount.isNotBlank() && parseMinor(amount)?.let { it > 0 } != true)
+            if (from == to) EditorHint("Pick two different people.", error = true)
+            DetailsGroup {
+                ChoiceLine("Paid by", members, from, divider = false) { from = it }
+                ChoiceLine("Paid to", members, to) { to = it }
+                if (ownerInvolved) AccountLine(if (ownerName == from) "Paid from" else "Received into", accounts, account) { account = it }
+                DateLine(date) { date = it }
             }
-        },
-        confirmButton = { TextButton(enabled = valid, onClick = { draft.save { onSave(from, to, parseMinor(amount)!!, date, account.takeIf { ownerInvolved }) }; onDismiss() }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } }
-    )
+        }
+    }
 }

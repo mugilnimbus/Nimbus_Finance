@@ -4,7 +4,7 @@
 
 Venusta is an offline-first Android finance app. Your ledger stays on your phone, sync runs on a server you own, and AI runs on your phone or your own computer.
 
-How it works: the app calculates every amount itself with exact integer money. The optional AI assistant reads those results through Finance tools, so it can explain your finances but never invent them. It can prepare a new entry from chat or an invoice photo; you check the card and tap Save.
+How it works: the app calculates every amount itself with exact integer money. The optional AI assistant reads those results through Finance tools, so it can explain your finances but never invent them. It can add, edit or delete entries from chat or an invoice photo: each change waits on a card for your tap, and every change has Undo.
 
 ```bash
 git clone https://github.com/mugilnimbus/Nimbus_Finance.git
@@ -95,7 +95,7 @@ The repository holds two independent Gradle builds.
 | `server/` | Ktor sync and inference API, PostgreSQL migrations, Docker and Tailscale files, server scripts |
 | `docs/` | Product intent, architecture, decisions, security, self-hosting guide |
 
-Requirements: JDK 17 and Android SDK Platform 35 for `android/`; JDK 17 and Docker for `server/`.
+Requirements: JDK 17 and Android SDK Platform 35 for `android/`; Docker and [uv](https://docs.astral.sh/uv/) for `server/`. Server setup builds inside a JDK 17 container when the computer has no JDK 17.
 
 The Finance app depends on the `com.nimbus.mobile:nimbus-ai-contract` package from [Nimbus_Mobile_AI_Runtime](https://github.com/mugilnimbus/Nimbus_Mobile_AI_Runtime). Clone that repository beside this one and publish the contract first. Gradle reads it from the `.packages` folder beside both repositories, or from `NIMBUS_CONTRACT_REPOSITORY`.
 
@@ -105,7 +105,7 @@ The Finance app depends on the `com.nimbus.mobile:nimbus-ai-contract` package fr
 | Android unit tests | `cd android && ./gradlew :app:testDebugUnitTest --dependency-verification=strict` |
 | Android APK (Windows helper) | `android\scripts\build-apk.ps1 -NoVersionBump` |
 | Server tests and jar | `cd server && ./gradlew :server:test :server:buildFatJar --dependency-verification=strict` |
-| Server setup (Windows helper) | `server\scripts\setup-server.ps1 -StartTailscale` |
+| Server setup (Windows or Linux) | `cd server && uv run scripts/venusta.py setup --tailscale` |
 
 APK helpers write to the ignored `var/dist/` folder.
 

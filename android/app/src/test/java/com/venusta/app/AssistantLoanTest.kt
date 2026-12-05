@@ -75,13 +75,15 @@ class AssistantLoanTest {
     fun theSavedMessageSaysWhatWentIntoTheLedger() {
         val draft = propose("""{"direction":"borrowed","counterparty":"A","amount":400,"account":"Bank","months":6}""").draft!!
         val message = savedSummary(draft) { "€${it / 100}" }
-        assertTrue(message, message.startsWith("Saved a loan: you borrowed €400 from A into Bank, due ${today.plusMonths(6)}."))
+        assertTrue(message, message.startsWith("Saved a loan: you borrowed €400 from A into Bank on $today, due ${today.plusMonths(6)}."))
         assertTrue(message, "Edit" in message)
     }
 
     @Test
     fun theEntryToolPointsBorrowedMoneyToTheLoanTool() {
-        assertTrue(FinanceAssistantTools.systemPrompt().contains("propose_loan"))
+        val prompt = FinanceAssistantTools.systemPrompt()
+        assertTrue(prompt.contains("add_loan("))
+        assertTrue(prompt.contains("Never for borrowed money"))
     }
 }
 

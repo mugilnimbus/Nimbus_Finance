@@ -105,7 +105,7 @@ internal fun AssistantSettingsCard(
         )
         HomePanelSwitch("Multi-token prediction", "Off by default, to use less memory during assistant sessions", settings.enableMtp) { onSave(settings.copy(enableMtp = it)) }
         HomePanelSwitch("Structured response format", "Require one machine-readable directive per model turn", settings.enableResponseFormat) { onSave(settings.copy(enableResponseFormat = it)) }
-        HomePanelSwitch("Session telemetry", "Show token totals and retained-context use in chat", settings.showTechnicalDetails, divider = false) { onSave(settings.copy(showTechnicalDetails = it)) }
+        HomePanelSwitch("Session telemetry", "Show a context-use ring in chat; tap it for token totals", settings.showTechnicalDetails, divider = false) { onSave(settings.copy(showTechnicalDetails = it)) }
         Spacer(Modifier.height(10.dp))
         Text("Lifetime usage on this phone", fontWeight = FontWeight.SemiBold)
         AssistantMetricRow("Total tokens", lifetimeTelemetry.totalTokens.toString())

@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=10"]
 # ///
-"""Builds the Venusta launcher icon from branding/venus-source.jpg.
+"""Builds the Venusta launcher icon and the in-app logo from branding/venus-source.jpg.
 
 Run from the repository root:  uv run branding/make_icons.py [path-to-full-size-image]
 With a path, it first writes a 1024 px copy of that image to branding/venus-source.jpg.
@@ -18,6 +18,7 @@ RES = ROOT / "android" / "app" / "src" / "main" / "res"
 # Adaptive icon foreground sizes: 108 dp at each density.
 DENSITIES = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
 PLANET = 54 / 108  # a clean disc with clear space around it, no glow
+LOGO_PX = 192
 
 
 def planet_disc(image: Image.Image) -> Image.Image:
@@ -64,6 +65,10 @@ def main() -> None:
         folder.mkdir(exist_ok=True)
         foreground(disc, px).save(folder / "ic_launcher_foreground.png", optimize=True)
     foreground(disc, 512).save(ROOT / "branding" / "venusta-icon-512.png", optimize=True)
+    # The in-app logo: the planet alone, edge to edge, sharp up to about 64 dp on a 3x screen.
+    logo = RES / "drawable-nodpi"
+    logo.mkdir(exist_ok=True)
+    disc.resize((LOGO_PX, LOGO_PX), Image.LANCZOS).save(logo / "venusta_logo.png", optimize=True)
 
 
 if __name__ == "__main__":
