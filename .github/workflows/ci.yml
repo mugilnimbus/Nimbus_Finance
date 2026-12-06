@@ -55,7 +55,7 @@ jobs:
           java-version: "17"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
 
       - name: Install Python (the version in .python-version)
         run: uv python install
