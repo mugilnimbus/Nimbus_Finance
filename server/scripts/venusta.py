@@ -15,6 +15,7 @@ Run from the `server` folder:
     uv run scripts/venusta.py backup                        make a verified encrypted backup now
     uv run scripts/venusta.py copy-backup --to DIR          copy the latest verified backup off this computer
     uv run scripts/venusta.py restore-drill                 restore the latest backup into a throwaway database
+    uv run scripts/venusta.py restore --from FILE           replace the live database with a backup, after a safety backup
 
 Uses only the Python standard library.
 """
@@ -30,6 +31,7 @@ import os
 import platform
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -517,6 +519,68 @@ def cmd_restore_drill(_: argparse.Namespace) -> None:
         run(["docker", "rm", "-f", name], check=False, capture=True)
 
 
+def cmd_restore(args: argparse.Namespace) -> None:
+    """Replaces the live database with a verified backup, after a safety backup of the live database."""
+    use_docker_context()
+    if args.source:
+        source = Path(args.source).expanduser().resolve()
+        if not source.is_file() or not source.name.endswith(".dump.gpg"):
+            raise SetupError(f"{source} is not an encrypted Venusta backup (venusta-*.dump.gpg).")
+        checksum = Path(f"{source}.sha256")
+        if checksum.exists() and checksum.read_text().split()[0].lower() != sha256(source):
+            raise SetupError(f"{source.name} does not match its checksum file. Use another copy.")
+    else:
+        latest = verified_backups()
+        if not latest:
+            raise SetupError("No verified backup exists. Pass --from with a backup file.")
+        source = latest[0]
+    if not compose("ps", "-q", "finance-db", capture=True).stdout.strip():
+        raise SetupError("The Finance database container is not running. Start the server first: uv run scripts/venusta.py setup")
+
+    say(f"This replaces every account, group and record on this server with the backup {source.name}.")
+    say("Phones keep their own records and sync again after the restore. Changes made after that backup are lost from the server.")
+    say("A safety backup of the live database is saved first.")
+    answer = args.confirm if args.confirm is not None else (input("Type RESTORE to continue: ") if sys.stdin.isatty() else "")
+    if answer.strip() != "RESTORE":
+        say("Nothing changed.")
+        return
+
+    say("\nSaving a safety backup of the live database …")
+    before = set(BACKUPS.glob("venusta-*.dump.gpg"))
+    cmd_backup(args)
+    safety = sorted(set(BACKUPS.glob("venusta-*.dump.gpg")) - before)
+    if not safety:
+        raise SetupError("The safety backup was not saved, so nothing was restored.")
+    say(f"Safety backup: {safety[-1].name}")
+
+    say("Stopping the API so nothing writes during the restore …")
+    compose("stop", "finance-api")
+    try:
+        # A file outside the backup folder is mounted read-only; that folder belongs to the backup container.
+        inside = source.parent == BACKUPS.resolve()
+        mount = [] if inside else ["-v", f"{source}:/restore/{source.name}:ro"]
+        container_path = f"/backups/{source.name}" if inside else f"/restore/{source.name}"
+        decrypt = ("export GNUPGHOME=/tmp/gnupg; mkdir -p -m 0700 $GNUPGHOME; gpg --batch --yes --pinentry-mode loopback "
+                   f"--passphrase-file /run/secrets/backup_passphrase --decrypt {shlex.quote(container_path)}")
+        # One transaction: a failed restore leaves the live database as it was.
+        # Streamed: the container's /tmp is too small to hold a large dump.
+        restore = ('set -o pipefail; export PGPASSWORD="$(cat "$POSTGRES_PASSWORD_FILE")"; '
+                   f"{decrypt} | pg_restore --clean --if-exists --no-owner --single-transaction --exit-on-error -d \"$PGDATABASE\"")
+        result = compose("run", "--rm", "--no-deps", *mount, "--entrypoint", "sh", "finance-backup", "-c", restore, check=False)
+        if result.returncode != 0:
+            raise SetupError(f"The restore failed, so the live database was left as it was. The safety backup is {safety[-1].name}.")
+    finally:
+        say("Starting the API again …")
+        compose("start", "finance-api", check=False)
+        if not wait_for_api(120):
+            say("The API did not become ready. Check: docker compose logs finance-api")
+    counts = compose("exec", "-T", "finance-db", "psql", "-U", "venusta", "-d", "venusta", "-Atc",
+                     "SELECT 'users='||count(*) FROM users UNION ALL SELECT 'groups='||count(*) FROM finance_groups "
+                     "UNION ALL SELECT 'changes='||count(*) FROM change_log;", capture=True).stdout
+    say(f"Restored {source.name}.")
+    say(counts.strip())
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="venusta.py", description="Set up and run the Venusta server on Windows or Linux.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -541,6 +605,10 @@ def main() -> int:
     copy_backup.add_argument("--to", help="destination folder outside this repository")
     copy_backup.set_defaults(handler=cmd_copy_backup)
     commands.add_parser("restore-drill", help="restore the latest backup into a throwaway database").set_defaults(handler=cmd_restore_drill)
+    restore = commands.add_parser("restore", help="replace the live database with a backup, after a safety backup")
+    restore.add_argument("--from", dest="source", help="a venusta-*.dump.gpg file; the latest verified backup when left out")
+    restore.add_argument("--confirm", help=argparse.SUPPRESS)
+    restore.set_defaults(handler=cmd_restore)
 
     args = parser.parse_args()
     try:
