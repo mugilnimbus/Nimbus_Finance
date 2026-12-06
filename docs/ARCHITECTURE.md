@@ -43,6 +43,7 @@ Group records go only to the group's members. Personal records go only to the ow
 | The assistant prepares entries; the user saves them | [ADR 0007](adr/0007-assistant-prepares-entries.md) |
 | The assistant changes records only through cards the user taps, with Undo | [ADR 0008](adr/0008-assistant-changes-with-undo.md) |
 | Name Venusta and the glass design | [ADR 0009](adr/0009-venusta-name-and-glass-design.md) |
+| Planned: double-entry ledger in any currency, saved one record at a time (accepted, not built) | [ADR 0010](adr/0010-double-entry-ledger-in-any-currency.md) |
 
 ## Runtime
 

@@ -13,5 +13,6 @@ One record for each major decision. A record is never edited to change its decis
 | [0007](0007-assistant-prepares-entries.md) | Assistant prepares ledger entries; the user saves them | Unreleased | Accepted |
 | [0008](0008-assistant-changes-with-undo.md) | Assistant changes the ledger and basic settings, with Undo | Unreleased | Accepted |
 | [0009](0009-venusta-name-and-glass-design.md) | Venusta name and the glass design | Unreleased | Accepted |
+| [0010](0010-double-entry-ledger-in-any-currency.md) | Double-entry ledger in any currency, saved one record at a time | Planned | Accepted |
 
 The records hold product and architecture decisions, in build order: app, server, sync, network, backups, AI, assistant, design. Records 0001 to 0006 are recovered from the code and older notes, and the owner accepted them.
