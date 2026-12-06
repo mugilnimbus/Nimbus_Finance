@@ -14,9 +14,9 @@ One record for each major decision. A record is never edited to change its decis
 | [0008](0008-venusta-name-and-glass-design.md) | Venusta name and the glass design | Unreleased | Accepted |
 | [0009](0009-repository-and-ai-app-names.md) | GitHub repository Venusta and the Nimbus AI app | Unreleased | Accepted |
 | [0010](0010-ci-and-dependabot.md) | Checks run on GitHub, and Dependabot raises updates | Unreleased | Accepted |
-| [0011](0011-android-app-with-encrypted-local-ledger.md) | Native Android app with an encrypted local ledger | 1.0.0 | Proposed |
-| [0012](0012-sync-change-log-last-writer-wins.md) | Sync through an ordered change log, last writer wins | 1.0.0 | Proposed |
-| [0013](0013-private-network-and-token-sessions.md) | Private network access and hashed token sessions | 1.0.0 | Proposed |
-| [0014](0014-ai-on-device-or-own-server.md) | AI runs on the phone or on the owner's server only | 1.0.0 | Proposed |
+| [0011](0011-android-app-with-encrypted-local-ledger.md) | Native Android app with an encrypted local ledger | 1.0.0 | Accepted |
+| [0012](0012-sync-change-log-last-writer-wins.md) | Sync through an ordered change log, last writer wins | 1.0.0 | Accepted |
+| [0013](0013-private-network-and-token-sessions.md) | Private network access and hashed token sessions | 1.0.0 | Accepted |
+| [0014](0014-ai-on-device-or-own-server.md) | AI runs on the phone or on the owner's server only | 1.0.0 | Accepted |
 
-Records 0011 to 0014 are recovered from the code and older notes. They stay Proposed until the owner confirms them.
+Records 0011 to 0014 are recovered from the code and older notes, and the owner accepted them.

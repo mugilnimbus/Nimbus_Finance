@@ -6,4 +6,4 @@ Report a suspected vulnerability privately through GitHub's **Security → Repor
 
 Supported security fixes target the current source release and current server schema. Direct-install APK users should upgrade both Finance and Nimbus AI together when a release pair is published. Server owners should retain a verified encrypted backup and complete a restore drill before deploying a security update.
 
-Review proposed source changes and release attachments manually before sharing. GitHub audits and publishing automation are not configured. Current implemented controls, scan results, accepted upstream residuals, and uncompleted physical-device/storage-migration gates are recorded in [Security, privacy, recovery, and supply-chain baseline](architecture/SECURITY_PRIVACY_AND_RECOVERY.md).
+Review proposed source changes and release attachments manually before sharing. CI starts only by hand and no publishing workflow is configured ([ADR 0010](adr/0010-ci-and-dependabot.md)). The security requirements and their status are in [REQUIREMENTS.md](REQUIREMENTS.md); the network and session design is in [ADR 0013](adr/0013-private-network-and-token-sessions.md).

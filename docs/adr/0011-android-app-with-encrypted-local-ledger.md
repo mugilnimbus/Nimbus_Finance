@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Version | 1.0.0 |
 | Requirements | US-001, NFR-001, NFR-006 |
 | Recovered from | `android/app/build.gradle.kts`, `data/LocalDatabase.kt`, `data/LocalCipher.kt`, `domain/Money.kt`; ADR 0001 |

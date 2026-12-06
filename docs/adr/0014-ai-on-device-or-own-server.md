@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Version | 1.0.0 |
 | Requirements | US-010, US-019, NFR-008 |
 | Recovered from | `OnDeviceAi.kt:22,219`, `AndroidManifest.xml:8`, `RemoteResponsesAi.kt`, `docker-compose.yml:86-125`, `InferenceRoutes.kt`; ADR 0005 |
@@ -32,4 +32,4 @@ On the phone, Venusta calls the separate Nimbus AI app through a Binder service 
 |---|---|
 | ✅ Benefit | No prompt or answer leaves devices the user trusts |
 | ⚠️ Cost | Both apps must be signed with the same key, so both are built on one computer |
-| ⚠️ Cost | The server model stays loaded and holds GPU memory, because idle sleep is not set |
+| ✅ Benefit | The server model unloads after 5 idle minutes (dashboard setting) and frees GPU memory; the next request loads it again in a few seconds |

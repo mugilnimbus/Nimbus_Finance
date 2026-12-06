@@ -249,7 +249,7 @@ private class RemoteResponsesSession(
                 text = text,
                 usage = AiInferenceUsage(
                     modelId = response.optString("model", config.modelId ?: "gemma-4-e2b-it"),
-                    // The server picks its own model; telemetry does not reveal which (docs/architecture/SECURITY_PRIVACY_AND_RECOVERY.md).
+                    // The server picks its own model; telemetry does not reveal which.
                     modelName = "Private server model",
                     backend = "Private server · OpenAI Responses",
                     promptTokens = inputTokens,

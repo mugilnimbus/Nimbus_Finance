@@ -28,6 +28,7 @@ Each version lists what was added, changed, fixed and removed.
 - `docs/ARCHITECTURE.md` (main parts, runtime, test strategy) and `docs/API.md` (every server operation and who may call it).
 - The self-hosting guide shows how to share expenses in a group.
 - `server/scripts/venusta.py` sets up and runs the server on Windows and Linux: `setup`, `status`, `address`, `dashboard`, `add-model`, `backup`, `copy-backup`, `restore-drill`. It builds the server in a JDK 17 container when the computer has no JDK 17.
+- The server AI model unloads after 5 idle minutes and frees GPU memory; the next request loads it again. The dashboard setting **Unload after idle** changes the time, and 0 keeps it loaded.
 - `venusta.py restore` replaces the live server database with a backup. It asks you to type RESTORE, saves a safety backup first, and restores in one transaction, so a failed restore changes nothing.
 - `scripts/setup.py` prepares a new computer for development: it checks git and JDK 17, finds the Android SDK, and publishes the Nimbus AI contract.
 - CI on Linux and Windows that you start from the GitHub Actions tab, and monthly Dependabot updates for Gradle, Docker and GitHub Actions (ADR 0010).
@@ -105,6 +106,7 @@ Each version lists what was added, changed, fixed and removed.
 
 ### Removed
 
+- The old detailed architecture notes (`docs/project/`, and the older pages in `docs/architecture/`). The architecture model, the requirements and the decision records replace them.
 - The PowerShell setup scripts that `venusta.py` replaces: `setup-server.ps1`, `server-status.ps1`, `get-server-address.ps1`, `open-dashboard.ps1`, `create-backup.ps1`, `copy-verified-backup.ps1`, `restore-drill.ps1`.
 - The assistant no longer offers `propose_entry`; the `add_*` tools replace it. Calls to the old name still work.
 

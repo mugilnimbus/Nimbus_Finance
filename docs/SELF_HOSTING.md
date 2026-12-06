@@ -166,6 +166,8 @@ uv run scripts/venusta.py add-model /path/to/model.gguf
 5. On the signed-in phone, open **Settings → Advanced options → AI assistant → Private server**.
 6. Tap **Test private inference** and wait for **Ready**. Ask a simple balance question and compare it with Home.
 
+The model unloads after 5 minutes without a request, which frees GPU memory. The next request loads it again, which takes a few seconds. Change the time in the dashboard: **Unload after idle**; 0 keeps the model loaded.
+
 No model file is bundled in Git. You do not need the separate Nimbus AI app for this server path. Alternatively, install Nimbus AI for on-device AI and skip server inference entirely.
 
 ## Everyday commands

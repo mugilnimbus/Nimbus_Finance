@@ -1,6 +1,6 @@
 # Architecture
 
-This page is the short version. The [architecture model](architecture/index.html) holds every part and journey. The [detailed architecture](architecture/DETAIL_INDEX.md) and the [implementation map](project/LOW_LEVEL_ARCHITECTURE.md) hold the rest.
+This page is the short version. The [architecture model](architecture/index.html) holds every part and journey. Its main parts name the code that builds them.
 
 ## The whole system
 

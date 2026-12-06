@@ -4,7 +4,8 @@ Venusta · 1.0.0 as-built baseline, with the Unreleased changes
 
 | Field | Value |
 |---|---|
-| Status | As-built: what the system does now, recovered from code, tests and notes. Owner approval pending |
+| Status | Baseline, approved by the owner. As-built: what the system does now, recovered from code, tests and notes |
+| Risk tier | 3, high assurance (money, credentials, personal data, an AI that changes stored data) |
 | Decisions | [Architecture decision records](adr/README.md) |
 | Design | [Architecture model](architecture/index.html): each journey lists the stories it serves |
 | Features and metric definitions | [FINANCE_FEATURES.md](FINANCE_FEATURES.md) |
@@ -117,12 +118,12 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 | BASE-02 | Configuration validated at startup | Met | `server:ServerConfigTest.kt` |
 | BASE-03 | Timeout on every external call | Met | `SyncApi.kt:68`, `RemoteResponsesAi.kt:280`, `InferenceRoutes.kt:53` |
 | BASE-04 | Version and dependency status on `/health` | Met | `GET /health/ready` reports version, revision, schema and the database |
-| BASE-05 | Structured logs with a correlation ID | Not met | Plain logback logs |
+| BASE-05 | Structured logs with a correlation ID | Not met | Plain logback logs; [Issue #17](https://github.com/mugilnimbus/Venusta/issues/17) |
 | BASE-06 | Size and rate limits on inputs | Met | NFR-003 |
 | BASE-07 | No secrets in code or logs | Partly met: config errors hide values; no secret scan yet | `server:ServerConfigTest.kt`: invalidNumbersFailWithoutPrintingTheirValues |
 | BASE-08 | Dependabot alerts enabled | Met | `.github/dependabot.yml` ([ADR 0010](adr/0010-ci-and-dependabot.md)) |
 | BASE-09 | Troubleshooting table and runbook | Met | README and [SELF_HOSTING.md](SELF_HOSTING.md#troubleshooting) |
-| BASE-10 | Metrics, traces and alerts for key journeys | Not met | llama.cpp exposes metrics; the API has none |
+| BASE-10 | Metrics, traces and alerts for key journeys | Not met | llama.cpp exposes metrics; the API has none; [Issue #18](https://github.com/mugilnimbus/Venusta/issues/18) |
 | BASE-11 | Retries with backoff, idempotency | Met | WorkManager retry; operation IDs make pushes idempotent |
 
 ## AI baseline
@@ -131,7 +132,7 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 |---|---|---|---|
 | AI-01 | One gateway for model calls | Met | `AssistantTurnRunner.kt` drives both backends |
 | AI-02 | Model, prompt version and parameters logged per call | Partly: local telemetry has model and tokens; no prompt version | `FinanceAssistantController.kt` |
-| AI-03 | Each run traced | Not met | — |
+| AI-03 | Each run traced | Not met | [Issue #19](https://github.com/mugilnimbus/Venusta/issues/19) |
 | AI-04 | Structured output validated against a schema | Met | `FinanceAssistantTest.kt`: parser rejects multiple directives in one model turn |
 | AI-05 | Timeouts and a fallback path | Met | 180 s read; manual screens work without the model (R-102) |
 | AI-06 | Token budget per request | Met | `AssistantToolsTest.kt`: defaultResultsFitTheDefaultOnDeviceContext |
@@ -139,13 +140,13 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 | AI-08 | No stored change without validation and approval | Met | US-011 |
 | AI-09 | Sensitive data redacted from traces | Met | No traces leave the phone |
 | AI-10 | Golden dataset and component eval | Met | `eval/AssistantEvalTest.kt` with `cases.json` |
-| AI-11 | Quality, cost and correction-rate metrics with thresholds | Not met | Eval scores are recorded per run; no threshold |
+| AI-11 | Quality, cost and correction-rate metrics with thresholds | Not met | Eval scores are recorded per run; no threshold; [Issue #20](https://github.com/mugilnimbus/Venusta/issues/20) |
 
 ## Exceptions
 
 | ID | Reason |
 |---|---|
-| — | None. Rows marked "Not met" are open work, to be filed as GitHub Issues |
+| — | None. Rows marked "Not met" are open work; each links its GitHub Issue |
 
 ## Releases
 

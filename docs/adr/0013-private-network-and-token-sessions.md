@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Version | 1.0.0 |
 | Requirements | US-014, NFR-002, NFR-003, NFR-007 |
 | Recovered from | `server/docker-compose.yml:68,224`, `infrastructure/tailscale/serve.json:16`, `Application.kt:505,539,962`, `001_initial_schema.sql:27`; the archived server README |

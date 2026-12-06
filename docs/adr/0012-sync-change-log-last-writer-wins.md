@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Version | 1.0.0 |
 | Requirements | US-015, NFR-001, NFR-005 |
 | Recovered from | `server/.../db/migration/001_initial_schema.sql:83`, `Application.kt:593-690,865`, `data/SyncResolution.kt`, commits 249c071 and e76d55d |
@@ -23,7 +23,7 @@ The phone pushes queued changes with an operation ID and the version it changed.
 
 | Option | Rejected because |
 |---|---|
-| Field-by-field merge | Not built; the app reports Attention instead (docs/architecture/IMPLEMENTED_SYSTEM_ARCHITECTURE.md:132) |
+| Field-by-field merge | Not built; the app reports Attention instead (b3ec09d:docs/architecture/IMPLEMENTED_SYSTEM_ARCHITECTURE.md:132) |
 | Other options | Not recorded |
 
 ## Consequences
