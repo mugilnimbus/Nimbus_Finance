@@ -83,8 +83,8 @@ def check_android_sdk() -> None:
         sdk = found.group(1).strip().replace("\\:", ":").replace("\\\\", "\\") if found else None
     if not sdk or not Path(sdk).is_dir():
         stop("the Android SDK was not found.", "install Android Studio or its command-line tools, then set ANDROID_HOME to the SDK folder")
-    if not (Path(sdk) / "platforms" / "android-35").is_dir():
-        say(f"   note  Android SDK Platform 35 is not in {sdk}. Gradle installs it on the first build if the SDK licenses are accepted.")
+    if not (Path(sdk) / "platforms" / "android-36").is_dir():
+        say(f"   note  Android SDK Platform 36 is not in {sdk}. Gradle installs it on the first build if the SDK licenses are accepted.")
     say(f"   ok  Android SDK at {sdk}")
 
 

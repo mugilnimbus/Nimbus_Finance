@@ -54,7 +54,7 @@ The Venusta app owns the phone ledger and calculates every financial answer. Nim
 
 No GitHub Release is published yet, so build the APK from source. The build needs the Nimbus AI contract package, so clone both repositories into the same folder.
 
-Requirements: Git, JDK 17 or newer, and the Android SDK Platform 35 (from [Android Studio](https://developer.android.com/studio) or its command-line tools). Set `ANDROID_HOME` to the SDK folder. The phone needs Android 8.0 or later.
+Requirements: Git, JDK 17 or newer, and the Android SDK Platform 36 (from [Android Studio](https://developer.android.com/studio) or its command-line tools). Set `ANDROID_HOME` to the SDK folder. The phone needs Android 8.0 or later.
 
 1. Clone both repositories side by side:
 
@@ -148,7 +148,7 @@ Report a vulnerability as described in [SECURITY.md](docs/SECURITY.md).
 | `.github/` | Manual-start CI (Linux and Windows) and Dependabot updates |
 | `docs/` | Requirements, architecture, API, decisions, security, guides |
 
-Requirements: JDK 17, Android SDK Platform 35 and the Nimbus AI contract ([Install the app](#install-the-app), steps 1 and 2) for `android/`; Docker and [uv](https://docs.astral.sh/uv/) for `server/`. The server checks use a JDK 17 container when the computer has no JDK 17.
+Requirements: JDK 17, Android SDK Platform 36 and the Nimbus AI contract ([Install the app](#install-the-app), steps 1 and 2) for `android/`; Docker and [uv](https://docs.astral.sh/uv/) for `server/`. The server checks use a JDK 17 container when the computer has no JDK 17.
 
 | Task | Command |
 |---|---|
