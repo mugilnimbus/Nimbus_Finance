@@ -167,7 +167,7 @@ Requirements: JDK 17, Android SDK Platform 35 and the Nimbus AI contract ([Insta
 ## Status and limitations
 
 - Version 1.0.0 plus the Unreleased changes in the [changelog](CHANGELOG.md). The APKs are debug-signed test builds, not production builds.
-- No GitHub Release is published yet. The older 1.0.0 test APKs, under the Nimbus Finance name and app ID, are in the archived [Nimbus_Finance-legacy](https://github.com/mugilnimbus/Nimbus_Finance-legacy/tree/main/dist) repository.
+- No GitHub Release is published yet.
 - Server setup is tested on Linux with Docker Engine. Windows with Docker Desktop is supported by the script but not yet tested with it.
 - Server AI needs a compatible NVIDIA GPU.
 - Open work is tracked in [GitHub Issues](https://github.com/mugilnimbus/Venusta/issues).
