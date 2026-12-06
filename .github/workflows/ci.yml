@@ -38,12 +38,12 @@ jobs:
     steps:
       # Both repositories side by side, the way the README installs them.
       - name: Get the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: Venusta
 
       - name: Get Nimbus AI, which holds the contract the app builds against
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: mugilnimbus/Nimbus_Mobile_AI_Runtime
           path: Nimbus_Mobile_AI_Runtime
