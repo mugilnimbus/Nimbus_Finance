@@ -1,4 +1,4 @@
-# ADR 0015: Kotlin server with PostgreSQL, run in Docker Compose
+# ADR 0002: Kotlin server with PostgreSQL, run in Docker Compose
 
 | Field | Value |
 |---|---|
@@ -37,7 +37,7 @@
 
 | Effect | Detail |
 |---|---|
-| ✅ Benefit | One push batch is one database transaction, with an advisory lock on the change log (ADR 0012) |
+| ✅ Benefit | One push batch is one database transaction, with an advisory lock on the change log (ADR 0003) |
 | ✅ Benefit | The same setup command runs on Windows and Linux; only Docker and uv are needed |
 | ⚠️ Cost | Migrations are a hand-written list in `Application.kt`; each new file must be added there |
 | ⚠️ Cost | Server tests do not run against a real PostgreSQL; database behaviour is checked by real runs on a test stack |

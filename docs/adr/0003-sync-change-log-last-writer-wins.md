@@ -1,4 +1,4 @@
-# ADR 0012: Sync through an ordered change log, last writer wins
+# ADR 0003: Sync through an ordered change log, last writer wins
 
 | Field | Value |
 |---|---|

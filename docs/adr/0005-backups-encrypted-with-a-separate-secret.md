@@ -1,4 +1,4 @@
-# ADR 0016: Backups are encrypted with a secret kept apart from the data
+# ADR 0005: Backups are encrypted with a secret kept apart from the data
 
 | Field | Value |
 |---|---|

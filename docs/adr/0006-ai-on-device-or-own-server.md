@@ -1,4 +1,4 @@
-# ADR 0014: AI runs on the phone or on the owner's server only
+# ADR 0006: AI runs on the phone or on the owner's server only
 
 | Field | Value |
 |---|---|

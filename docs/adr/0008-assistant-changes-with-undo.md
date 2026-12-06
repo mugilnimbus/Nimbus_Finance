@@ -1,4 +1,4 @@
-# 0007. Assistant changes the ledger and basic settings, with Undo
+# ADR 0008: Assistant changes the ledger and basic settings, with Undo
 
 | Field | Value |
 |---|---|
@@ -21,5 +21,5 @@
 | Undo restores exactly | Before and after copies of every record a change touched, encrypted with the chat message. Undo refuses when a record changed again since |
 | Undo lasts | Until the chat is cleared; it survives an app restart |
 
-- This decision supersedes the last rule of ADR 0006.
+- This decision supersedes the last rule of ADR 0007.
 - Tools: `add_expense`, `add_income`, `add_transfer`, `add_loan`, `add_loan_payment`, `add_investment`, `add_shared_expense`, `add_settlement`, `add_schedule`, `set_budget`, `edit_entry`, `delete_entry`, `change_setting`, `find_activity`, `get_details`.

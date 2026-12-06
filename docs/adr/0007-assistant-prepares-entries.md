@@ -1,8 +1,8 @@
-# 0006. Assistant prepares ledger entries; the user saves them
+# ADR 0007: Assistant prepares ledger entries; the user saves them
 
 | Field | Value |
 |---|---|
-| Status | Accepted. Its limits are superseded by ADR 0007 |
+| Status | Accepted. Its limits are superseded by ADR 0008 |
 | Version | Unreleased |
 | Recovered from | 65d5db8:docs/project/DECISION_LOG.md:23 · commit e76d55d |
 

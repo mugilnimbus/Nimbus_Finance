@@ -1,4 +1,4 @@
-# ADR 0013: Private network access and hashed token sessions
+# ADR 0004: Private network access and hashed token sessions
 
 | Field | Value |
 |---|---|

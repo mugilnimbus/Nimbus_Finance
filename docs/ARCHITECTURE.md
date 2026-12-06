@@ -34,15 +34,15 @@ Group records go only to the group's members. Personal records go only to the ow
 
 | Decision | Record |
 |---|---|
-| Native Android app; the ledger is kept encrypted on the phone, with integer money | [ADR 0011](adr/0011-android-app-with-encrypted-local-ledger.md) |
-| Sync through an ordered change log; the last writer wins | [ADR 0012](adr/0012-sync-change-log-last-writer-wins.md) |
-| The server is reached only over the private network, with hashed token sessions | [ADR 0013](adr/0013-private-network-and-token-sessions.md) |
-| AI runs on the phone or on the owner's server, never a cloud provider | [ADR 0014](adr/0014-ai-on-device-or-own-server.md) |
-| Kotlin and Ktor server with PostgreSQL, run in Docker Compose | [ADR 0015](adr/0015-kotlin-server-with-postgresql.md) |
-| Phone and server backups are encrypted with a secret kept apart from the data, and verified | [ADR 0016](adr/0016-backups-encrypted-with-a-separate-secret.md) |
-| The assistant prepares entries; the user saves them | [ADR 0006](adr/0006-assistant-prepares-entries.md) |
-| The assistant changes records only through cards the user taps, with Undo | [ADR 0007](adr/0007-assistant-changes-with-undo.md) |
-| Name Venusta and the glass design | [ADR 0008](adr/0008-venusta-name-and-glass-design.md) |
+| Native Android app; the ledger is kept encrypted on the phone, with integer money | [ADR 0001](adr/0001-android-app-with-encrypted-local-ledger.md) |
+| Kotlin and Ktor server with PostgreSQL, run in Docker Compose | [ADR 0002](adr/0002-kotlin-server-with-postgresql.md) |
+| Sync through an ordered change log; the last writer wins | [ADR 0003](adr/0003-sync-change-log-last-writer-wins.md) |
+| The server is reached only over the private network, with hashed token sessions | [ADR 0004](adr/0004-private-network-and-token-sessions.md) |
+| Phone and server backups are encrypted with a secret kept apart from the data, and verified | [ADR 0005](adr/0005-backups-encrypted-with-a-separate-secret.md) |
+| AI runs on the phone or on the owner's server, never a cloud provider | [ADR 0006](adr/0006-ai-on-device-or-own-server.md) |
+| The assistant prepares entries; the user saves them | [ADR 0007](adr/0007-assistant-prepares-entries.md) |
+| The assistant changes records only through cards the user taps, with Undo | [ADR 0008](adr/0008-assistant-changes-with-undo.md) |
+| Name Venusta and the glass design | [ADR 0009](adr/0009-venusta-name-and-glass-design.md) |
 
 ## Runtime
 

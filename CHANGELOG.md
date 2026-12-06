@@ -33,7 +33,7 @@ Each version lists what was added, changed, fixed and removed.
 - `scripts/setup.py` prepares a new computer for development: it checks git and JDK 17, finds the Android SDK, and publishes the Nimbus AI contract.
 - CI on Linux and Windows that you start from the GitHub Actions tab, and monthly Dependabot updates for Gradle, Docker and GitHub Actions.
 - The architecture model (`docs/architecture/index.html`): every part, line, journey and data item, with a checker.
-- Requirements as user stories with Given/When/Then acceptance criteria, and decision records 0011 to 0016.
+- Requirements as user stories with Given/When/Then acceptance criteria, and decision records 0001 to 0009 for the product and architecture decisions.
 
 ### Changed
 

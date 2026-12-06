@@ -1,4 +1,4 @@
-# ADR 0011: Native Android app with an encrypted local ledger
+# ADR 0001: Native Android app with an encrypted local ledger
 
 | Field | Value |
 |---|---|
