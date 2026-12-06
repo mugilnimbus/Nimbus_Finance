@@ -1,4 +1,4 @@
-# Runs the project's setup and checks on a clean machine at GitHub (ADR 0010).
+# Runs the project's setup and checks on a clean machine at GitHub (requirement R-17).
 # It runs only when the owner starts it: "Run workflow" on the Actions tab, or
 #   gh workflow run ci.yml -f os=both
 # A push never starts it. Run it with "both" once before each release.

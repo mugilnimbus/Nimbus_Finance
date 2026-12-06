@@ -1,4 +1,4 @@
-# Dependabot: alerts and update pull requests for dependencies (ADR 0010).
+# Dependabot: alerts and update pull requests for dependencies (requirement R-17).
 # Each update must still pass dependency verification (gradle/verification-metadata.xml) before it merges.
 version: 2
 updates:

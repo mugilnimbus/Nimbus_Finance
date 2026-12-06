@@ -121,7 +121,7 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 | BASE-05 | Structured logs with a correlation ID | Not met | Plain logback logs; [Issue #17](https://github.com/mugilnimbus/Venusta/issues/17) |
 | BASE-06 | Size and rate limits on inputs | Met | NFR-003 |
 | BASE-07 | No secrets in code or logs | Partly met: config errors hide values; no secret scan yet | `server:ServerConfigTest.kt`: invalidNumbersFailWithoutPrintingTheirValues |
-| BASE-08 | Dependabot alerts enabled | Met | `.github/dependabot.yml` ([ADR 0010](adr/0010-ci-and-dependabot.md)) |
+| BASE-08 | Dependabot alerts enabled | Met | `.github/dependabot.yml` |
 | BASE-09 | Troubleshooting table and runbook | Met | README and [SELF_HOSTING.md](SELF_HOSTING.md#troubleshooting) |
 | BASE-10 | Metrics, traces and alerts for key journeys | Not met | llama.cpp exposes metrics; the API has none; [Issue #18](https://github.com/mugilnimbus/Venusta/issues/18) |
 | BASE-11 | Retries with backoff, idempotency | Met | WorkManager retry; operation IDs make pushes idempotent |
@@ -184,7 +184,7 @@ The rules below are the full as-built behaviour that the stories above group. Ea
 - **R-14** Let the owner enable biometric/device-credential lock, choose a short relock delay, hide the task preview, and block screenshots/screen sharing. Clear only allowlisted expired generated caches; never use a broad storage deletion.
 - **R-15** Require private HTTPS in production, rate-limit sensitive API actions, expose no database port, run least-privilege resource-bounded containers, and identify the running server version/revision/build/schema without returning financial data.
 - **R-16** Treat a backup as successful only after dump validation, authenticated encryption, decrypt/list verification, checksum publication, and a clean isolated restore drill. Keep an encrypted copy outside the repository and keep its passphrase separately.
-- **R-17** Keep dependency checksums, locks and local tests. CI runs the same checks when the owner starts it, and Dependabot raises dependency updates ([ADR 0010](adr/0010-ci-and-dependabot.md)). Do not add publishing tooling or new credential requirements without explicit approval.
+- **R-17** Keep dependency checksums, locks and local tests. CI runs the same checks when the owner starts it, and Dependabot raises dependency updates. Do not add publishing tooling or new credential requirements without explicit approval.
 - **R-18** Keep the GitHub repository reproducible and safe to clone: commit source, public configuration templates, migrations, tests, and documentation; exclude machine credentials, live database state, encrypted backups, local SDK/JDK downloads, APKs, signing material, build output, and generated analysis.
 - **R-19** Provide a private, protected Admin Dashboard that lets the server owner see status, create one-use registration invitations, and generate phone-enrollment QR codes without exposing passwords or administrator credentials.
 - **R-20** Use the same Venusta icon in the Android launcher, Admin Dashboard header, and dashboard browser tab so the private app and server are immediately recognizable as one product.

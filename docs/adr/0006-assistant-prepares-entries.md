@@ -18,5 +18,5 @@
 | Anything uncertain goes to review | Duplicate, default account, ambiguous date, unbalanced items, other currency, model suggests income |
 | The chat never claims a save | The reply after a prepared entry is fixed text from Finance, not model text |
 
-- This decision supersedes the read-only assistant boundary in ADR 0001. The seven read tools are unchanged.
+- This decision replaces the read-only assistant of 1.0.0. The seven read tools are unchanged.
 - Settings, deletes, edits of existing records, transfers, loans and schedules stay outside the assistant.

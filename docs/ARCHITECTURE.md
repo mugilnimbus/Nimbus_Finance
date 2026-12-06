@@ -34,11 +34,13 @@ Group records go only to the group's members. Personal records go only to the ow
 
 | Decision | Record |
 |---|---|
-| Offline-first ledger, integer money, read-only assistant at 1.0.0 | [ADR 0001](adr/0001-initial-release.md) |
-| CI starts only by hand; Dependabot raises updates; no publishing workflow | [ADR 0010](adr/0010-ci-and-dependabot.md), which supersedes ADR 0003 |
-| Two public repositories | [ADR 0005](adr/0005-two-public-repositories.md) |
+| Native Android app; the ledger is kept encrypted on the phone, with integer money | [ADR 0011](adr/0011-android-app-with-encrypted-local-ledger.md) |
+| Sync through an ordered change log; the last writer wins | [ADR 0012](adr/0012-sync-change-log-last-writer-wins.md) |
+| The server is reached only over the private network, with hashed token sessions | [ADR 0013](adr/0013-private-network-and-token-sessions.md) |
+| AI runs on the phone or on the owner's server, never a cloud provider | [ADR 0014](adr/0014-ai-on-device-or-own-server.md) |
+| The assistant prepares entries; the user saves them | [ADR 0006](adr/0006-assistant-prepares-entries.md) |
 | The assistant changes records only through cards the user taps, with Undo | [ADR 0007](adr/0007-assistant-changes-with-undo.md) |
-| Names: Venusta and Nimbus AI | [ADR 0008](adr/0008-venusta-name-and-glass-design.md), [ADR 0009](adr/0009-repository-and-ai-app-names.md) |
+| Name Venusta and the glass design | [ADR 0008](adr/0008-venusta-name-and-glass-design.md) |
 
 ## Runtime
 

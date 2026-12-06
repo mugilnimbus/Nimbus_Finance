@@ -31,9 +31,9 @@ Each version lists what was added, changed, fixed and removed.
 - The server AI model unloads after 5 idle minutes and frees GPU memory; the next request loads it again. The dashboard setting **Unload after idle** changes the time, and 0 keeps it loaded.
 - `venusta.py restore` replaces the live server database with a backup. It asks you to type RESTORE, saves a safety backup first, and restores in one transaction, so a failed restore changes nothing.
 - `scripts/setup.py` prepares a new computer for development: it checks git and JDK 17, finds the Android SDK, and publishes the Nimbus AI contract.
-- CI on Linux and Windows that you start from the GitHub Actions tab, and monthly Dependabot updates for Gradle, Docker and GitHub Actions (ADR 0010).
+- CI on Linux and Windows that you start from the GitHub Actions tab, and monthly Dependabot updates for Gradle, Docker and GitHub Actions.
 - The architecture model (`docs/architecture/index.html`): every part, line, journey and data item, with a checker.
-- Requirements as user stories with Given/When/Then acceptance criteria, and decision records 0010 to 0014.
+- Requirements as user stories with Given/When/Then acceptance criteria, and decision records 0011 to 0014.
 
 ### Changed
 

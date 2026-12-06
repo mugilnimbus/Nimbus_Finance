@@ -5,7 +5,7 @@
 | Status | Accepted |
 | Version | 1.0.0 |
 | Requirements | US-010, US-019, NFR-008 |
-| Recovered from | `OnDeviceAi.kt:22,219`, `AndroidManifest.xml:8`, `RemoteResponsesAi.kt`, `docker-compose.yml:86-125`, `InferenceRoutes.kt`; ADR 0005 |
+| Recovered from | `OnDeviceAi.kt:22,219`, `AndroidManifest.xml:8`, `RemoteResponsesAi.kt`, `docker-compose.yml:86-125`, `InferenceRoutes.kt` |
 
 ## Context
 
