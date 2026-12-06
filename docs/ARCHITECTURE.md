@@ -38,6 +38,8 @@ Group records go only to the group's members. Personal records go only to the ow
 | Sync through an ordered change log; the last writer wins | [ADR 0012](adr/0012-sync-change-log-last-writer-wins.md) |
 | The server is reached only over the private network, with hashed token sessions | [ADR 0013](adr/0013-private-network-and-token-sessions.md) |
 | AI runs on the phone or on the owner's server, never a cloud provider | [ADR 0014](adr/0014-ai-on-device-or-own-server.md) |
+| Kotlin and Ktor server with PostgreSQL, run in Docker Compose | [ADR 0015](adr/0015-kotlin-server-with-postgresql.md) |
+| Phone and server backups are encrypted with a secret kept apart from the data, and verified | [ADR 0016](adr/0016-backups-encrypted-with-a-separate-secret.md) |
 | The assistant prepares entries; the user saves them | [ADR 0006](adr/0006-assistant-prepares-entries.md) |
 | The assistant changes records only through cards the user taps, with Undo | [ADR 0007](adr/0007-assistant-changes-with-undo.md) |
 | Name Venusta and the glass design | [ADR 0008](adr/0008-venusta-name-and-glass-design.md) |
