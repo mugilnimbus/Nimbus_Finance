@@ -25,7 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WINDOWS = os.name == "nt"
-GRADLEW = "gradlew.bat" if WINDOWS else "./gradlew"
+# A full path: Windows does not look for a bare program name in the working directory of the new process.
+GRADLEW = str(ROOT / "android" / ("gradlew.bat" if WINDOWS else "gradlew"))
 
 
 def android() -> list[tuple[str, bool]]:
