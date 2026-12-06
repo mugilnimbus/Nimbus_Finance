@@ -103,7 +103,7 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 | NFR-001 | Reliability | A saved entry is never lost because the network or server is down | 0 lost entries; the outbox survives restarts |
 | NFR-002 | Security | Passwords and tokens | Argon2id; password 12–128 characters; access token 15 min, refresh 30 days; only token hashes stored |
 | NFR-003 | Security | Rate and size limits | Sign-in 20 per 60 s per address and 8 per 300 s per username; sync 180 per 60 s; bodies 24 MB for push, 64 KB otherwise |
-| NFR-004 | Data protection | Backups | Server: daily, verified, encrypted, 30 days kept; RPO 24 h. Phone: encrypted file on demand. RTO: Not recorded |
+| NFR-004 | Data protection | Backups | Server: daily, verified, encrypted, 30 days kept; RPO 24 h; RTO 24 h (`venusta.py restore`). Phone: encrypted file on demand |
 | NFR-005 | Performance | Sync delay between phones | Under 60 s while both apps are open |
 | NFR-006 | Data protection | Data at rest on the phone | Ledger, outbox, chat and session encrypted with an Android Keystore key; Android auto-backup off |
 | NFR-007 | Security | Network exposure | Phones reach the server only through Tailscale HTTPS; no public port; API bound to 127.0.0.1 |
@@ -142,6 +142,21 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 | AI-10 | Golden dataset and component eval | Met | `eval/AssistantEvalTest.kt` with `cases.json` |
 | AI-11 | Quality, cost and correction-rate metrics with thresholds | Not met | Eval scores are recorded per run; no threshold; [Issue #20](https://github.com/mugilnimbus/Venusta/issues/20) |
 
+## Rules that protect data
+
+| ID | Rule |
+|---|---|
+| P-01 | Save an encrypted backup before uninstalling an app that holds the only copy of records |
+| P-02 | Keep the app signing key; back it up before changing it |
+| P-03 | Test on a throwaway device or account, never on a phone with real records |
+| P-04 | Never commit credentials, databases, backups, models, signing material or personal notes |
+| P-05 | Never post financial data, invite codes, tokens, keys, backups or unredacted logs in an Issue |
+| P-06 | Never delete server volumes (`docker compose down -v`, volume prune), and never delete server data to work around a failure |
+| P-07 | Keep the owner dashboard owner-only: no port forwarding, no Tailscale Funnel |
+| P-08 | Test restores in a throwaway database (`restore-drill`); replace the live database only with `restore`, after its safety backup |
+| P-09 | Keep the backup passphrase apart from the backups |
+| P-10 | The admin key never goes to a phone; never share account passwords |
+
 ## Exceptions
 
 | ID | Reason |
@@ -155,13 +170,13 @@ A criterion cites the test that proves it. "No test" means the behavior is in th
 | 1.0.0 | US-001 to US-017, US-019, US-020 | Sync never loses or double-counts a change |
 | Next | US-011, US-018, release signing (Issue #2) | The assistant never changes data without the user's tap |
 
-## Open questions
+## Questions and owner decisions
 
 | ID | Question | Owner decision |
 |---|---|---|
-| Q-01 | Is risk tier 3 right? | Open |
-| Q-02 | Old notes say posted history is corrected only by linked reversals; the app edits and deletes in place. Keep edit and delete? | Open |
-| Q-03 | What recovery time (RTO) is acceptable for the server? | Open |
+| Q-01 | Is risk tier 3 right? | Yes: tier 3 |
+| Q-02 | Old notes say posted history is corrected only by linked reversals; the app edits and deletes in place. Keep edit and delete? | Keep edit and delete in place; no reversal entries |
+| Q-03 | What recovery time (RTO) is acceptable for the server? | 24 hours (NFR-004) |
 
 ## Detailed rules
 
@@ -267,7 +282,7 @@ The rules below are the full as-built behaviour that the stories above group. Ea
 - **R-97** Let an embedded assistant answer across Home, Activity, Reports, Invest, and Groups, but never Settings. The assistant receives typed read tools and change tools whose results wait for the user's tap; it never receives raw SQL, unrestricted repository access, credentials, attachments, or server-administration capabilities.
 - **R-98** Route every assistant utterance through the selected local model for intent understanding, conversational context, clarification, and typed tool selection. Do not maintain a keyword/rule-based intent matcher or a second no-model path that guesses natural-language actions.
 - **R-99** Keep model context bounded and structured: fixed tool/policy instructions, current date/timezone/currency and authenticated scope, selected UI context, recent visible conversation plus a summary, compact stable-ID entity references, pending confirmation, and only the minimum returned financial facts. Never send the full ledger merely to answer a narrow question.
-- **R-100** Keep UI/domain mutations idempotent through durable command IDs. Planned: action receipts, and corrections of posted history through linked reversal/replacement entries instead of edit or deletion in place.
+- **R-100** Keep UI/domain mutations idempotent through durable command IDs. Planned: action receipts. Posted entries are corrected by edit or delete in place, with Undo for assistant changes; linked reversal entries are not planned (Q-02).
 - **R-101** Keep assistant conversations encrypted and local-only by default, separate from financial truth and independently clearable. Never persist hidden model reasoning, and send only the minimum structured financial result needed to phrase an answer.
 - **R-102** When the local model/runtime is unavailable, show that the assistant is unavailable and hand off to the relevant normal app screen. Manual Finance workflows and deterministic calculations continue offline, but the assistant must not pretend to understand the request through fallback intent matching.
 - **R-103** Keep Nimbus AI reusable outside Finance through one application-neutral protocol: explicit caller-owned sessions, ordered streaming events, retained native conversation across user/tool turns, per-caller isolation, and explicit close. Do not add Finance task enums or application tool execution to Nimbus AI.
