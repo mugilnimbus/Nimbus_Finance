@@ -28,9 +28,15 @@ Each version lists what was added, changed, fixed and removed.
 - `docs/ARCHITECTURE.md` (main parts, runtime, test strategy) and `docs/API.md` (every server operation and who may call it).
 - The self-hosting guide shows how to share expenses in a group.
 - `server/scripts/venusta.py` sets up and runs the server on Windows and Linux: `setup`, `status`, `address`, `dashboard`, `add-model`, `backup`, `copy-backup`, `restore-drill`. It builds the server in a JDK 17 container when the computer has no JDK 17.
+- `venusta.py restore` replaces the live server database with a backup. It asks you to type RESTORE, saves a safety backup first, and restores in one transaction, so a failed restore changes nothing.
+- `scripts/setup.py` prepares a new computer for development: it checks git and JDK 17, finds the Android SDK, and publishes the Nimbus AI contract.
+- CI on Linux and Windows that you start from the GitHub Actions tab, and monthly Dependabot updates for Gradle, Docker and GitHub Actions (ADR 0010).
+- The architecture model (`docs/architecture/index.html`): every part, line, journey and data item, with a checker.
+- Requirements as user stories with Given/When/Then acceptance criteria, and decision records 0010 to 0014.
 
 ### Changed
 
+- The owner dashboard icon is the Venus logo.
 - The GitHub repository is `mugilnimbus/Venusta`. Old `Nimbus_Finance` links and clone addresses lead to it.
 - The on-device AI app is named Nimbus AI everywhere in Venusta. Its Android ID and contract package do not change.
 - The README installs the app from source, with every command, and lists what to know before use.

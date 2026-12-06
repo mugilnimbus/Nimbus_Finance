@@ -1,0 +1,67 @@
+# Runs the project's setup and checks on a clean machine at GitHub (ADR 0010).
+# It runs only when the owner starts it: "Run workflow" on the Actions tab, or
+#   gh workflow run ci.yml -f os=both
+# A push never starts it. Run it with "both" once before each release.
+# A green run means a new developer can follow the README's install steps on that system.
+# It publishes, signs and deploys nothing.
+name: CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Which systems to run on
+        type: choice
+        options: [both, linux, windows]
+        default: both
+
+permissions:
+  contents: read
+
+# A new run cancels an older run on the same branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os == 'linux' && '["ubuntu-latest"]' || inputs.os == 'windows' && '["windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: Venusta
+
+    steps:
+      # Both repositories side by side, the way the README installs them.
+      - name: Get the code
+        uses: actions/checkout@v4
+        with:
+          path: Venusta
+
+      - name: Get Nimbus AI, which holds the contract the app builds against
+        uses: actions/checkout@v4
+        with:
+          repository: mugilnimbus/Nimbus_Mobile_AI_Runtime
+          path: Nimbus_Mobile_AI_Runtime
+
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install Python (the version in .python-version)
+        run: uv python install
+
+      - name: Set up, the way a new developer does
+        run: uv run --no-project python scripts/setup.py --yes
+
+      - name: Run every check
+        run: uv run --no-project python scripts/check.py

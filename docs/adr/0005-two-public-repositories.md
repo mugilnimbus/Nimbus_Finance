@@ -4,6 +4,7 @@
 |---|---|
 | Status | Accepted. Repository names changed by ADR 0009 |
 | Version | 1.0.0 |
+| Recovered from | 65d5db8:docs/project/DECISION_LOG.md:58 |
 
 **Decision:** Venusta is two public repositories under the Apache-2.0 license.
 

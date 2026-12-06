@@ -18,7 +18,7 @@ One script, `scripts/venusta.py`, sets up and runs the server on Windows and Lin
 
 | System | Status |
 |---|---|
-| Linux (Ubuntu, Docker Engine), Intel/AMD 64-bit | Tested: setup with server AI, status, backup, copy-backup, restore-drill |
+| Linux (Ubuntu, Docker Engine), Intel/AMD 64-bit | Tested: setup with server AI, status, backup, copy-backup, restore-drill, restore |
 | Windows (Docker Desktop with WSL2), Intel/AMD 64-bit | Supported by the script; not yet tested with it |
 | macOS, ARM | Not tested |
 
@@ -180,6 +180,7 @@ Run from the `server` folder:
 | Make a verified encrypted backup now | `uv run scripts/venusta.py backup` |
 | Copy the latest backup off this computer | `uv run scripts/venusta.py copy-backup --to /path/to/private/folder` |
 | Test the latest backup in a throwaway database | `uv run scripts/venusta.py restore-drill` |
+| Replace the live database with a backup | `uv run scripts/venusta.py restore --from data/backups/venusta-….dump.gpg` |
 | Stop or start the containers | `docker compose stop` · `docker compose start` |
 | Read logs | `docker compose logs --tail 100 finance-api` |
 
@@ -189,7 +190,21 @@ Use your own private destination for copied backups. `stop` and `start` act on e
 
 Backups run daily by default and keep 30 days under `data/backups/`. Export copies to separate private storage and keep the backup passphrase separately. Losing the passphrase makes encrypted backups unusable. Save encrypted backups from Finance too: server backups do not cover phone-only records, local chat, models or Tailscale identity.
 
-The restore helper tests a backup using an isolated temporary database, not by replacing your live database. Preserve the originals if recovery fails.
+`restore-drill` tests a backup in an isolated temporary database. It does not change the live database.
+
+### Restore the live database
+
+Use this only when the live server data is lost or damaged. Phones keep their own records and sync again after the restore. Changes that reached the server after the backup are lost from the server.
+
+| Step | What happens |
+|---|---|
+| 1. Run `uv run scripts/venusta.py restore --from <file>` | Checks the file and its `.sha256` checksum. Without `--from`, uses the latest verified backup |
+| 2. Type `RESTORE` | Any other answer stops, and nothing changes |
+| 3. Safety backup | Saves a verified backup of the live database first. If it fails, nothing is restored |
+| 4. Restore | Stops the API, then replaces the database in one transaction. If the restore fails, the database stays as it was |
+| 5. Start | Starts the API and prints the number of users, groups and changes |
+
+The backup passphrase in `.secrets/` must be the one that encrypted the file. Keep the safety backup until the phones have synced and you have checked the data.
 
 Before an update, read version changes, create/export a backup, then from a clean source checkout:
 
@@ -209,7 +224,7 @@ Never use `docker compose down -v` or volume pruning for routine cleanup: these 
 - Keep the dashboard owner-only. Database and model-engine ports are internal; do not enable router forwarding or Tailscale Funnel.
 - Protect the computer's storage, user account and backups. Docker/root administrators can access mounted secrets.
 - The assistant reads records and prepares changes. A new, edited or deleted record waits on a card until you tap it; basic display settings change at once. Every assistant change has Undo in the chat until the chat is cleared. Sign-in, server, sync, backup, app-lock and erase settings stay with you. Verify important answers against app reports.
-- Never commit credentials, database/model files, phone/server backups, personal documents or local agent notes.
+- Never commit credentials, database/model files, phone/server backups, personal documents or local working notes.
 - Public issues must contain no personal finances, usernames, tokens, invitation codes or private addresses. If the repository offers **Security → Report a vulnerability**, use it for sensitive reports; otherwise request a private reporting channel without posting exploit details.
 - Setup/build success is not proof of security, phone connectivity, GPU compatibility or a successful restore. Check the relevant behavior on your own deployment.
 

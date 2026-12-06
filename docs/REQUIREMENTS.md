@@ -1,17 +1,170 @@
 # Requirements
 
+Venusta · 1.0.0 as-built baseline, with the Unreleased changes
+
 | Field | Value |
 |---|---|
-| Status | As-built baseline for Venusta 1.0.0 and the Unreleased changes. Owner approval pending |
+| Status | As-built: what the system does now, recovered from code, tests and notes. Owner approval pending |
 | Decisions | [Architecture decision records](adr/README.md) |
+| Design | [Architecture model](architecture/index.html): each journey lists the stories it serves |
 | Features and metric definitions | [FINANCE_FEATURES.md](FINANCE_FEATURES.md) |
-| Not yet written | Given/When/Then acceptance criteria for each requirement; they are added with each change |
 
-Each requirement has an ID: `R-` for the app, `S-` for the synchronized release. A line that starts with "Planned:" is designed and not built.
+A criterion cites the test that proves it. "No test" means the behavior is in the code (cited) but no automated test covers it. A line that starts with "Planned:" is designed and not built.
 
-Venusta is a private Android finance application for its owner and a small circle of friends. It is distributed directly as an APK rather than through the Play Store.
+## Users
 
-## Non-negotiable behavior
+| User type | Needs to do | Needs to see |
+|---|---|---|
+| Phone user | Record money offline, split costs in groups, ask the assistant, back up the ledger | Exact totals, what is due, what changed and why |
+| Group member | Add shared expenses, settle up | Only the groups they joined, and who owes whom |
+| Server owner | Set up the server, invite people, run backups and restores, choose the server model | Server health, users, invitations, backups |
+
+## User stories
+
+| ID | Story | Detailed rules | Priority | Release |
+|---|---|---|---|---|
+| US-001 | As a phone user, I want to record income and expenses without a network, so that no entry is lost | R-05, R-06, R-09, R-29 | Must | 1.0.0 |
+| US-002 | As a phone user, I want several accounts, transfers and opening balances, so that each balance matches my bank | R-34, R-35, R-36, R-43 | Must | 1.0.0 |
+| US-003 | As a phone user, I want budgets and a monthly cycle that starts on my pay day, so that Spent matches my month | R-47, R-59 | Must | 1.0.0 |
+| US-004 | As a phone user, I want to track money I borrowed or lent, so that debt never shows as income | R-44, R-45, R-49, R-50, R-94 | Must | 1.0.0 |
+| US-005 | As a phone user, I want reminders for subscriptions and scheduled payments, so that I pay on time | R-51, R-52 | Should | 1.0.0 |
+| US-006 | As a phone user, I want to track investments and small businesses apart from my cash, so that returns are correct | R-63 to R-71 | Should | 1.0.0 |
+| US-007 | As a phone user, I want reports in cash-flow and economic views with CSV export, so that I can check any period | R-24, R-31, R-32, R-40, R-41 | Must | 1.0.0 |
+| US-008 | As a group member, I want to split expenses and settle up in a group, so that friends see only that group | R-08, R-21, R-25, S-03 | Must | 1.0.0 |
+| US-009 | As a phone user, I want to read an invoice photo into an entry, so that I type less | R-78 to R-81, R-92, R-93 | Should | 1.0.0 |
+| US-010 | As a phone user, I want to ask the assistant about my money, so that I get exact answers in plain words | R-01, R-03, R-97 to R-99, R-102 | Should | 1.0.0 |
+| US-011 | As a phone user, I want the assistant to add, change or delete records only after my tap, with Undo, so that a mistake costs nothing | R-02 | Should | Unreleased |
+| US-012 | As a phone user, I want an encrypted backup file I can keep on a cloud drive, so that I can restore on a new phone | R-72 | Must | 1.0.0 |
+| US-013 | As a phone user, I want an app lock and screenshot blocking, so that others cannot read my finances | R-14 | Should | 1.0.0 |
+| US-014 | As a phone user, I want to create an account from an invitation and sign in, so that my phones share one ledger | R-22, R-23, S-01 | Must | 1.0.0 |
+| US-015 | As a phone user, I want changes to reach my other phones and group members within a minute, so that everyone sees the same records | R-73, S-02, S-04, S-11 to S-14 | Must | 1.0.0 |
+| US-016 | As a server owner, I want a private dashboard for users, invitations and models, so that I never type SQL | R-19, S-08, S-09, R-62 | Must | 1.0.0 |
+| US-017 | As a server owner, I want a verified daily backup and a restore drill, so that I know a backup works before I need it | R-16, S-07 | Must | 1.0.0 |
+| US-018 | As a server owner, I want to restore the live database from a backup with one command, so that I can recover after a failure | — | Must | Unreleased |
+| US-019 | As a phone user, I want to use a model on my own server, so that a small phone can use a larger model | R-04 | Could | 1.0.0 |
+| US-020 | As a user, I want to delete my account, with 90 days in Trash first, so that I can change my mind | R-61, S-10 | Must | 1.0.0 |
+
+## Acceptance criteria
+
+| ID | Story | Given | When | Then |
+|---|---|---|---|---|
+| AC-001.1 | US-001 | Any amount | It is stored | It is a whole number of hundredths and sums never round (`domain/CanonicalFinanceDomainTest.kt`: money parses exactly, money bag conserves exact totals) |
+| AC-001.2 | US-001 | An amount with three decimals | The user types it | The field refuses it (`ui/AmountFormatTest.kt`: enteredAmountsRejectMoreThanTwoDecimals) |
+| AC-001.3 | US-001 | No network | The user saves an entry | It is saved on the phone and queued for sync (`FinanceRepository.kt` update; no test of the offline case) |
+| AC-002.1 | US-002 | Two accounts | Money moves between them | Both balances change and Overall does not (`ReportEngineTest.kt`: accountTransferMovesBalancesWithoutChangingOverallBalance; `TransferActivityTest.kt`) |
+| AC-002.2 | US-002 | An opening balance and a credit card | Totals are calculated | Cash and net worth stay separate (`FeatureCorrectionsTest.kt`: openingBalancesAndCreditCardsProduceCashAndNetWorthSeparately) |
+| AC-003.1 | US-003 | A cycle that starts on day 25 | Today is the 10th | The cycle began on the 25th of last month (`PaymentScheduleTest.kt`: customMonthlyCycleUsesPreviousMonthBeforeResetDay) |
+| AC-004.1 | US-004 | Borrowed cash | It is spent | The debt counts once in Personal (`PaymentScheduleTest.kt`: spendingBorrowedCashCountsTheDebtOnce) |
+| AC-004.2 | US-004 | Cash lent to a friend | Totals are calculated | Personal does not change (`PaymentScheduleTest.kt`: lendingCashLeavesPersonalUnchanged) |
+| AC-004.3 | US-004 | A loan instalment | It is paid | The full instalment is cash out and only interest is Spent (`PaymentScheduleTest.kt`: fullLoanInstalmentIsCashRequiredWhileOnlyInterestIsSpent) |
+| AC-005.1 | US-005 | A paid schedule | Its expense is deleted | The same occurrence is due again (`FeatureCorrectionsTest.kt`: reopeningPaidScheduleReturnsExactOccurrence) |
+| AC-005.2 | US-005 | A schedule with paid months | Its start date moves | Paid months stay paid (`ScheduleRebaseTest.kt`: movingTheStartDateKeepsPaidMonthsPaid) |
+| AC-006.1 | US-006 | A capital contribution | It is saved | Cash goes down and it is not spending or income (`InvestmentEngineTest.kt`: contributionMovesCashButIsNotSpendingOrIncome) |
+| AC-006.2 | US-006 | A capital return below cost | It is saved | The loss shows (`InvestmentEngineTest.kt`: capitalReturnBelowBasisReportsTheLoss) |
+| AC-007.1 | US-007 | A filtered report | It is exported | The CSV has exactly the shown lines (`ReportEngineTest.kt`: scopedCsvContainsOnlyDisplayedGroupAndEscapesNotes, categoryFilterAppliesToDisplayedLinesAndCsvSource) |
+| AC-007.2 | US-007 | A loan payment | Both views are shown | Cash flow has the full payment and Economic only the interest (`ReportEngineTest.kt`: cashFlowIncludesFullLoanPaymentWhileEconomicReportIncludesOnlyInterest) |
+| AC-008.1 | US-008 | A group of three | An expense is split equally | Debts add up and no cent is lost (`FinanceMathTest.kt`: equalSplitProducesExpectedDebts, remainderIsConserved) |
+| AC-008.2 | US-008 | A settlement | It is saved | It posts to the chosen account (`PaymentScheduleTest.kt`: settlementPostsToTheChosenOwnedAccount) |
+| AC-008.3 | US-008 | A user in two groups | They invite someone to one group | Only that group is shared (`sync/GroupSyncIsolationTest.kt`: invitePreparationSelectsOnlyRequestedGroup) |
+| AC-008.4 | US-008 | A change to a group the user is not in | It is pushed | The server refuses it with NOT_GROUP_MEMBER (`Application.kt`, `NOT_GROUP_MEMBER`; no test) |
+| AC-009.1 | US-009 | An invoice photo | It is read | Items use existing categories and add up to the total (`InvoiceIntelligenceTest.kt`: invoice items use only existing categories and reconcile to total) |
+| AC-009.2 | US-009 | A model reading and an OCR reading | Their totals differ | The card is flagged for review (`InvoiceParserFixesTest.kt`: cross check marks agreeing totals and flags different ones) |
+| AC-010.1 | US-010 | A question | The assistant answers | Every amount comes from a Finance tool (`FinanceAssistantTest.kt`: system prompt is compact and delegates all finance facts) |
+| AC-010.2 | US-010 | A wrong tool call | The model sends it | The model gets the exact mistake and may retry in the same session (`FinanceAssistantTest.kt`: tool mismatch feedback names the mistake and exact correction) |
+| AC-011.1 | US-011 | A request to add, edit or delete | The assistant acts | A card shows the change and nothing is saved (`AssistantAddToolsTest.kt`: severalCardsAreDescribedTogetherAndNotSaved; `FinanceAssistantTest.kt`: assistant offers add, change and read tools but nothing that saves without the user) |
+| AC-011.2 | US-011 | A request to change a security setting | The assistant acts | It is refused (`AssistantChangeToolsTest.kt`: securitySettingsAreOutOfReach) |
+| AC-011.3 | US-011 | A confirmed edit, delete or add | The user taps Undo | Each record comes back as it was (`LedgerRecordsTest.kt`: anEditADeleteAndAnAddAllComeBack) |
+| AC-011.4 | US-011 | A record changed again after the assistant change | The user taps Undo | Undo is skipped and says why (`LedgerRecordsTest.kt`: aRecordChangedAgainSinceIsNeverOverwritten) |
+| AC-012.1 | US-012 | A backup password | A backup is saved | The file holds no readable JSON and restores with the password (`BackupCryptoTest.kt`: encryptedBackupRoundTripsWithoutExposingJson) |
+| AC-012.2 | US-012 | A backup from before the rename | It is restored | It restores (`BackupCryptoTest.kt`: nimbusBackupsFromBeforeTheRenameStillRestore) |
+| AC-013.1 | US-013 | App lock on | The app was in the background longer than the delay | It asks to unlock (`MainActivity.kt:59`; no test) |
+| AC-014.1 | US-014 | An enrollment QR | It is scanned | Only an HTTPS server and an invitation are filled in (`EnrollmentLinkTest.kt`: enrollmentQrPrefillsHttpsServerAndInvite, rejectsCleartextOrUnrelatedLinks) |
+| AC-014.2 | US-014 | An expired access token | A call is made | The token is renewed once and the call runs again (`TokenRenewalTest.kt`: anExpiredTokenIsRenewedOnceAndTheCallRunsAgain) |
+| AC-014.3 | US-014 | Too many sign-in tries | Another try comes | It is refused until the window ends (`server:AbuseLimiterTest.kt`: rejectsRequestsAfterBoundAndResetsAfterWindow) |
+| AC-015.1 | US-015 | A change another phone made first | This phone pushes | Its change is rebased and sent again (`data/SyncResolutionTest.kt`: staleVersionIsRebasedAndSentAgain) |
+| AC-015.2 | US-015 | One refused change in the queue | Sync runs | It is held aside and the others still sync (`data/SyncResolutionTest.kt`: aRefusedChangeIsHeldAndInnocentChangesStayQueued) |
+| AC-015.3 | US-015 | Changes with parents and children | They are pushed | Parents go first and deletes go last (`GroupSyncIsolationTest.kt`: pendingBatchOrdersReferenceParentsBeforeChildrenAndReversesDeletes; `server:ProtocolTest.kt`: syncBatchOrdersReferenceParentsBeforeChildrenAndReversesDeletes) |
+| AC-015.4 | US-015 | The app is open | A minute passes | It pulls changes (`FinanceApp.kt` foreground loop; checked on two devices, no automated test) |
+| AC-016.1 | US-016 | The owner runs `venusta.py dashboard` | The launch token is used | It works once and the session lasts 30 minutes (`server:ProtocolTest.kt`: ownerLaunchTokenIsSingleUseAndCreatesShortSession) |
+| AC-016.2 | US-016 | A phone address that is not private HTTPS | The owner creates an invitation | It is refused (`Dashboard.kt`; no test) |
+| AC-017.1 | US-017 | A daily backup | It is made | It is published only after it decrypts and lists (`backup.sh:44`; no test) |
+| AC-017.2 | US-017 | The latest backup | `venusta.py restore-drill` runs | It restores into a throwaway database and reports row counts (checked by a real run; no automated test) |
+| AC-018.1 | US-018 | A backup file | The owner runs `venusta.py restore --from <file>` and types RESTORE | A safety backup is saved, then the live database is replaced and the API starts (checked by a real run on a test stack; no automated test) |
+| AC-018.2 | US-018 | The owner does not type RESTORE | The command runs | Nothing changes (checked by a real run on a test stack; no automated test) |
+| AC-019.1 | US-019 | The server model is not loaded | The phone asks | It gets 503 INFERENCE_UNAVAILABLE and the model starts loading (`InferenceRoutes.kt`; no test) |
+| AC-019.2 | US-019 | Two users | Each opens a session | Each sees only their own session (`server:InferenceRoutesTest.kt`: retainedSessionIsOwnerIsolatedAndSingleGeneration) |
+| AC-020.1 | US-020 | A user deletes their account to Trash | 90 days pass | The account is purged (`server:ProtocolTest.kt`: trashMigrationAddsRetentionColumnsAndHistoricalSetNullReferences; purge timing has no test) |
+
+## Non-functional requirements
+
+| ID | Category | Requirement | Target |
+|---|---|---|---|
+| NFR-001 | Reliability | A saved entry is never lost because the network or server is down | 0 lost entries; the outbox survives restarts |
+| NFR-002 | Security | Passwords and tokens | Argon2id; password 12–128 characters; access token 15 min, refresh 30 days; only token hashes stored |
+| NFR-003 | Security | Rate and size limits | Sign-in 20 per 60 s per address and 8 per 300 s per username; sync 180 per 60 s; bodies 24 MB for push, 64 KB otherwise |
+| NFR-004 | Data protection | Backups | Server: daily, verified, encrypted, 30 days kept; RPO 24 h. Phone: encrypted file on demand. RTO: Not recorded |
+| NFR-005 | Performance | Sync delay between phones | Under 60 s while both apps are open |
+| NFR-006 | Data protection | Data at rest on the phone | Ledger, outbox, chat and session encrypted with an Android Keystore key; Android auto-backup off |
+| NFR-007 | Security | Network exposure | Phones reach the server only through Tailscale HTTPS; no public port; API bound to 127.0.0.1 |
+| NFR-008 | Privacy | Assistant context | Only the facts a tool returns go to the model; assistant turns are not stored on the server |
+| NFR-009 | Compatibility | Platforms | Android 8.0 or later; server on Linux with Docker Engine (tested), Windows with Docker Desktop (untested) |
+
+## Baseline requirements
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| BASE-01 | Clear error messages with an error code, error ID in logs | Partly: every API error has a code; no error ID | `Protocol.kt` ApiError |
+| BASE-02 | Configuration validated at startup | Met | `server:ServerConfigTest.kt` |
+| BASE-03 | Timeout on every external call | Met | `SyncApi.kt:68`, `RemoteResponsesAi.kt:280`, `InferenceRoutes.kt:53` |
+| BASE-04 | Version and dependency status on `/health` | Met | `GET /health/ready` reports version, revision, schema and the database |
+| BASE-05 | Structured logs with a correlation ID | Not met | Plain logback logs |
+| BASE-06 | Size and rate limits on inputs | Met | NFR-003 |
+| BASE-07 | No secrets in code or logs | Partly met: config errors hide values; no secret scan yet | `server:ServerConfigTest.kt`: invalidNumbersFailWithoutPrintingTheirValues |
+| BASE-08 | Dependabot alerts enabled | Met | `.github/dependabot.yml` ([ADR 0010](adr/0010-ci-and-dependabot.md)) |
+| BASE-09 | Troubleshooting table and runbook | Met | README and [SELF_HOSTING.md](SELF_HOSTING.md#troubleshooting) |
+| BASE-10 | Metrics, traces and alerts for key journeys | Not met | llama.cpp exposes metrics; the API has none |
+| BASE-11 | Retries with backoff, idempotency | Met | WorkManager retry; operation IDs make pushes idempotent |
+
+## AI baseline
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| AI-01 | One gateway for model calls | Met | `AssistantTurnRunner.kt` drives both backends |
+| AI-02 | Model, prompt version and parameters logged per call | Partly: local telemetry has model and tokens; no prompt version | `FinanceAssistantController.kt` |
+| AI-03 | Each run traced | Not met | — |
+| AI-04 | Structured output validated against a schema | Met | `FinanceAssistantTest.kt`: parser rejects multiple directives in one model turn |
+| AI-05 | Timeouts and a fallback path | Met | 180 s read; manual screens work without the model (R-102) |
+| AI-06 | Token budget per request | Met | `AssistantToolsTest.kt`: defaultResultsFitTheDefaultOnDeviceContext |
+| AI-07 | Untrusted input treated as data | Met | Tool results are data; invoice text is bounded context (R-81) |
+| AI-08 | No stored change without validation and approval | Met | US-011 |
+| AI-09 | Sensitive data redacted from traces | Met | No traces leave the phone |
+| AI-10 | Golden dataset and component eval | Met | `eval/AssistantEvalTest.kt` with `cases.json` |
+| AI-11 | Quality, cost and correction-rate metrics with thresholds | Not met | Eval scores are recorded per run; no threshold |
+
+## Exceptions
+
+| ID | Reason |
+|---|---|
+| — | None. Rows marked "Not met" are open work, to be filed as GitHub Issues |
+
+## Releases
+
+| Release | Scope | Main risk to prove |
+|---|---|---|
+| 1.0.0 | US-001 to US-017, US-019, US-020 | Sync never loses or double-counts a change |
+| Next | US-011, US-018, release signing (Issue #2) | The assistant never changes data without the user's tap |
+
+## Open questions
+
+| ID | Question | Owner decision |
+|---|---|---|
+| Q-01 | Is risk tier 3 right? | Open |
+| Q-02 | Old notes say posted history is corrected only by linked reversals; the app edits and deletes in place. Keep edit and delete? | Open |
+| Q-03 | What recovery time (RTO) is acceptable for the server? | Open |
+
+## Detailed rules
+
+The rules below are the full as-built behaviour that the stories above group. Each story names its rules.
 
 - **R-01** Provide a natural-language finance assistant on every primary destination except Settings. The owner can choose retained on-device inference, retained private-server inference through the existing authenticated Tailscale service, or Automatic mode. On-device turns use the supported Gemma 4 E2B path; private-server turns use the owner's selected compatible model. All financial facts come from a small deterministic Finance tool set on the phone. The assistant can add, edit or delete ledger records from chat text or an invoice photo; the user confirms each change on a card. The model chooses tools and writes the final natural response; it never calculates authoritative ledger values.
 - **R-02** Let the assistant change data only through the normal Finance save and delete paths. Each ledger change waits on a card for the user's tap. Basic settings change at once. Every assistant change has Undo until the chat is cleared. Sign-in, server, sync, backup, app lock and erase settings stay outside the assistant ([ADR 0007](adr/0007-assistant-changes-with-undo.md)).
@@ -30,7 +183,7 @@ Venusta is a private Android finance application for its owner and a small circl
 - **R-14** Let the owner enable biometric/device-credential lock, choose a short relock delay, hide the task preview, and block screenshots/screen sharing. Clear only allowlisted expired generated caches; never use a broad storage deletion.
 - **R-15** Require private HTTPS in production, rate-limit sensitive API actions, expose no database port, run least-privilege resource-bounded containers, and identify the running server version/revision/build/schema without returning financial data.
 - **R-16** Treat a backup as successful only after dump validation, authenticated encryption, decrypt/list verification, checksum publication, and a clean isolated restore drill. Keep an encrypted copy outside the repository and keep its passphrase separately.
-- **R-17** Keep dependency checksums, locks and local tests. Dependency updates and security reviews are manual; do not introduce CI, publisher tooling, automated audits or new credential requirements without explicit approval.
+- **R-17** Keep dependency checksums, locks and local tests. CI runs the same checks when the owner starts it, and Dependabot raises dependency updates ([ADR 0010](adr/0010-ci-and-dependabot.md)). Do not add publishing tooling or new credential requirements without explicit approval.
 - **R-18** Keep the GitHub repository reproducible and safe to clone: commit source, public configuration templates, migrations, tests, and documentation; exclude machine credentials, live database state, encrypted backups, local SDK/JDK downloads, APKs, signing material, build output, and generated analysis.
 - **R-19** Provide a private, protected Admin Dashboard that lets the server owner see status, create one-use registration invitations, and generate phone-enrollment QR codes without exposing passwords or administrator credentials.
 - **R-20** Use the same Venusta icon in the Android launcher, Admin Dashboard header, and dashboard browser tab so the private app and server are immediately recognizable as one product.
@@ -118,11 +271,11 @@ Venusta is a private Android finance application for its owner and a small circl
 - **R-102** When the local model/runtime is unavailable, show that the assistant is unavailable and hand off to the relevant normal app screen. Manual Finance workflows and deterministic calculations continue offline, but the assistant must not pretend to understand the request through fallback intent matching.
 - **R-103** Keep Nimbus AI reusable outside Finance through one application-neutral protocol: explicit caller-owned sessions, ordered streaming events, retained native conversation across user/tool turns, per-caller isolation, and explicit close. Do not add Finance task enums or application tool execution to Nimbus AI.
 
-## Release boundary
+### Release boundary
 
 Venusta 1.0.0 includes offline-first finance with optional private multi-phone synchronization.
 
-## Synchronized release
+### Synchronized release
 
 The optional self-hosted backend runs in Docker containers. Each installed app continues to work normally while the computer, private network, Docker, or API is unavailable. A phone writes to its own Room database first and synchronizes authorized changes later.
 
@@ -143,10 +296,10 @@ The synchronized release must provide:
 - **S-13** owner-only sync for scheduled payments and each user's monthly-cycle start day.
 - **S-14** owner-only sync for investments, business accounts, investment ledger entries/attachments, and valuations. Business records must never be visible to group members unless separately recorded as a shared-group entry.
 
-The backend and Android sync client are implemented. Private remote access requires the owner to authorize the included Tailscale container and grant each phone private-network access. Deployment and account setup are maintained in the [self-hosting guide](SELF_HOSTING.md); technical design is maintained in [the architecture package](architecture/README.md).
+The backend and Android sync client are implemented. Private remote access requires the owner to authorize the included Tailscale container and grant each phone private-network access. Deployment and account setup are maintained in the [self-hosting guide](SELF_HOSTING.md); technical design is maintained in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-This source repository is public. GitHub stores reproducible source, not live server state. Credentials, Docker volumes, backups and signing keys remain private. Tested APKs and checksums are GitHub Release files.
+This source repository is public. GitHub stores reproducible source, not live server state. Credentials, Docker volumes, backups and signing keys remain private. Planned: tested APKs and checksums as GitHub Release files (Issue #8).
 
-Venusta 1.0.0 is the first public release. Public version numbers and internal compatibility identifiers are maintained separately.
+Public version numbers and internal compatibility identifiers are maintained separately.
 
-Finance and Nimbus AI source are public. Users download APKs from the GitHub Releases of mugilnimbus/Venusta and mugilnimbus/Nimbus_Mobile_AI_Runtime, and use the `server/` folder of Venusta for optional server setup. No Venusta image registry, image-only bundle, publishing token or automated workflow is required. Optional on-device Nimbus AI requires no server or Tailscale. Personal documents stay local; public architecture/setup/security belongs in README with an SVG diagram.
+Finance and Nimbus AI source are public. Until a release is published, users build the APKs from source (README); they use the `server/` folder of Venusta for optional server setup. No Venusta image registry, image-only bundle or publishing token is required. Optional on-device Nimbus AI requires no server or Tailscale. Personal documents stay local; public architecture/setup/security belongs in README with an SVG diagram.

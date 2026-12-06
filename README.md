@@ -144,19 +144,23 @@ Report a vulnerability as described in [SECURITY.md](docs/SECURITY.md).
 |---|---|
 | `android/` | Venusta Android app (`com.venusta.app`), unit and device tests, Room schemas |
 | `server/` | Ktor sync and inference API, PostgreSQL migrations, Docker and Tailscale files, `venusta.py` |
-| `scripts/` | `check.py`, which runs every check |
+| `scripts/` | `setup.py`, which prepares a new computer, and `check.py`, which runs every check |
+| `.github/` | Manual-start CI (Linux and Windows) and Dependabot updates |
 | `docs/` | Requirements, architecture, API, decisions, security, guides |
 
 Requirements: JDK 17, Android SDK Platform 35 and the Nimbus AI contract ([Install the app](#install-the-app), steps 1 and 2) for `android/`; Docker and [uv](https://docs.astral.sh/uv/) for `server/`. The server checks use a JDK 17 container when the computer has no JDK 17.
 
 | Task | Command |
 |---|---|
+| Prepare a new computer (tools, Android SDK, Nimbus AI contract) | `uv run scripts/setup.py` |
 | Run every check | `uv run scripts/check.py` |
 | Android unit tests, lint and debug APK | `uv run scripts/check.py --android` |
 | Server tests and jar | `uv run scripts/check.py --server` |
 | Documentation links | `uv run scripts/check.py --docs` |
 | Android unit tests only | `cd android && ./gradlew :app:testDebugUnitTest --dependency-verification=strict` |
 | Server setup (Windows or Linux) | `cd server && uv run scripts/venusta.py setup --tailscale` |
+| Architecture model check | `node docs/architecture/check.mjs` |
+| Run CI on GitHub | Actions tab, **CI**, **Run workflow** |
 
 [Requirements](docs/REQUIREMENTS.md) · [Architecture and test strategy](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Decision records](docs/adr/README.md) · [Changelog](CHANGELOG.md)
 

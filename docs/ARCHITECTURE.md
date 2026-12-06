@@ -1,6 +1,6 @@
 # Architecture
 
-This page is the short version. The [detailed architecture](architecture/README.md) and the [implementation map](project/LOW_LEVEL_ARCHITECTURE.md) hold the rest.
+This page is the short version. The [architecture model](architecture/index.html) holds every part and journey. The [detailed architecture](architecture/DETAIL_INDEX.md) and the [implementation map](project/LOW_LEVEL_ARCHITECTURE.md) hold the rest.
 
 ## The whole system
 
@@ -35,7 +35,7 @@ Group records go only to the group's members. Personal records go only to the ow
 | Decision | Record |
 |---|---|
 | Offline-first ledger, integer money, read-only assistant at 1.0.0 | [ADR 0001](adr/0001-initial-release.md) |
-| No GitHub automation without the owner's approval | [ADR 0003](adr/0003-no-github-automation.md) |
+| CI starts only by hand; Dependabot raises updates; no publishing workflow | [ADR 0010](adr/0010-ci-and-dependabot.md), which supersedes ADR 0003 |
 | Two public repositories | [ADR 0005](adr/0005-two-public-repositories.md) |
 | The assistant changes records only through cards the user taps, with Undo | [ADR 0007](adr/0007-assistant-changes-with-undo.md) |
 | Names: Venusta and Nimbus AI | [ADR 0008](adr/0008-venusta-name-and-glass-design.md), [ADR 0009](adr/0009-repository-and-ai-app-names.md) |

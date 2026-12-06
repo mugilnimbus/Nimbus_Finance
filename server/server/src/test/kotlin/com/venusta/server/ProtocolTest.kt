@@ -76,8 +76,9 @@ class ProtocolTest {
         assertTrue("/dashboard/app.js" in html)
         assertTrue("src=\"/dashboard/icon.svg\"" in html)
         assertTrue("rel=\"icon\"" in html)
-        assertTrue("#5B2F8F" in icon && "#7543BF" in icon && "#A78BFA" in icon && "#7C3AED" in icon)
-        assertTrue("M34 58h9v11h-9zM50 44h9v25h-9zM66 33h9v36h-9z" in icon)
+        // The Venus logo is embedded in the icon, so the dashboard loads no image from elsewhere.
+        assertTrue(icon.trimStart().startsWith("<svg") && "href=\"data:image/png;base64," in icon)
+        assertTrue("http://" !in icon.substringAfter("<svg").substringAfter(">") && "https://" !in icon)
         assertTrue("src=\"https://" !in html && "href=\"https://" !in html)
     }
 

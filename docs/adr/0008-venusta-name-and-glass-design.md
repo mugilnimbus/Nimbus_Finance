@@ -4,6 +4,7 @@
 |---|---|
 | Status | Accepted. The repository name is changed by ADR 0009 |
 | Version | Unreleased |
+| Recovered from | 65d5db8:docs/project/DECISION_LOG.md:7 · commit 311e905 |
 
 **Decision:** The app is named Venusta. Its look is frosted glass over a soft glow, with one glass dock for navigation and the assistant.
 

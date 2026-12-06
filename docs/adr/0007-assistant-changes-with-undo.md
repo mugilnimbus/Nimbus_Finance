@@ -4,6 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Version | Unreleased |
+| Recovered from | 65d5db8:docs/project/DECISION_LOG.md:43 · commit 802560c |
 
 **Decision:** The assistant may add, edit and delete any ledger record and change basic app settings. Every ledger change waits on a card for the user's tap. Basic settings change at once. Every assistant change has Undo in the chat until the chat is cleared.
 

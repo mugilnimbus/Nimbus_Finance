@@ -11,7 +11,8 @@
 | [Decision records](adr/README.md) | One record for each major decision |
 | [High-level architecture](project/HIGH_LEVEL_ARCHITECTURE.md) | Layers and boundaries in detail |
 | [Implementation map](project/LOW_LEVEL_ARCHITECTURE.md) | Where each part lives in the code |
-| [Detailed architecture](architecture/README.md) | Data, AI, security and flow diagrams |
+| [Architecture model](architecture/index.html) | Every part, line, journey and data item; open `index.html` in a browser ([how to read it](architecture/README.md)) |
+| [Detailed architecture](architecture/DETAIL_INDEX.md) | Data, AI, security and flow diagrams |
 
 Nimbus AI and its Binder contract are documented in [Nimbus_Mobile_AI_Runtime](https://github.com/mugilnimbus/Nimbus_Mobile_AI_Runtime/blob/main/docs/AI_RUNTIME.md).
 

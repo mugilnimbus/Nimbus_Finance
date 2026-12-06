@@ -4,6 +4,7 @@
 |---|---|
 | Status | Accepted. Its limits are superseded by ADR 0007 |
 | Version | Unreleased |
+| Recovered from | 65d5db8:docs/project/DECISION_LOG.md:23 · commit e76d55d |
 
 **Decision:** The assistant may prepare one expense or income entry, from chat text or from an invoice photo. The entry is saved only when the user taps Save on its card, or saves it from the full review screen.
 

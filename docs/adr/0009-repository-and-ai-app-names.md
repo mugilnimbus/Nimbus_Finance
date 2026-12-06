@@ -4,6 +4,7 @@
 |---|---|
 | Status | Accepted |
 | Version | Unreleased |
+| Recovered from | Owner instruction for the repository and app rename · commit b3ec09d, and commit 0706d7c in Nimbus_Mobile_AI_Runtime |
 
 **Decision:** The GitHub repository is `mugilnimbus/Venusta`. The on-device AI app is named Nimbus AI.
 
@@ -18,3 +19,5 @@
 
 - GitHub sends old `Nimbus_Finance` links and clone addresses to `Venusta`.
 - Android IDs stay, so installed apps update in place and keep their data.
+
+This rename keeps every Android ID, so installed apps update in place. The earlier rename to Venusta (ADR 0008) changed the app ID and needed a fresh install; the two records describe different renames.

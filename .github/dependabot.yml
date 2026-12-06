@@ -1,0 +1,30 @@
+# Dependabot: alerts and update pull requests for dependencies (ADR 0010).
+# Each update must still pass dependency verification (gradle/verification-metadata.xml) before it merges.
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "gradle"
+    directory: "/server"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker"
+    directory: "/server/server"
+    schedule:
+      interval: "monthly"
+  - package-ecosystem: "docker"
+    directory: "/server/infrastructure/postgres"
+    schedule:
+      interval: "monthly"
+  - package-ecosystem: "docker"
+    directory: "/server/infrastructure/backup"
+    schedule:
+      interval: "monthly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

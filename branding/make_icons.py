@@ -2,11 +2,14 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=10"]
 # ///
-"""Builds the Venusta launcher icon and the in-app logo from branding/venus-source.jpg.
+"""Builds the Venusta launcher icon, the in-app logo, the dashboard icon and docs/images/logo.svg
+from branding/venus-source.jpg.
 
 Run from the repository root:  uv run branding/make_icons.py [path-to-full-size-image]
 With a path, it first writes a 1024 px copy of that image to branding/venus-source.jpg.
 """
+import base64
+import io
 import sys
 from pathlib import Path
 
@@ -19,6 +22,12 @@ RES = ROOT / "android" / "app" / "src" / "main" / "res"
 DENSITIES = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
 PLANET = 54 / 108  # a clean disc with clear space around it, no glow
 LOGO_PX = 192
+SVG_PX = 128
+BACKGROUND = "#080A13"  # the launcher icon background, android/app/src/main/res/values/ic_launcher_background.xml
+SVG_TARGETS = [
+    ROOT / "server" / "server" / "src" / "main" / "resources" / "dashboard" / "icon.svg",
+    ROOT / "docs" / "images" / "logo.svg",
+]
 
 
 def planet_disc(image: Image.Image) -> Image.Image:
@@ -53,6 +62,21 @@ def foreground(disc: Image.Image, px: int) -> Image.Image:
     return canvas
 
 
+def svg_icon(disc: Image.Image) -> str:
+    """The launcher icon as an SVG: the planet on the night background, for the dashboard and the docs."""
+    buffer = io.BytesIO()
+    disc.resize((SVG_PX, SVG_PX), Image.LANCZOS).save(buffer, "PNG", optimize=True)
+    data = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'viewBox="0 0 108 108" role="img" aria-labelledby="title">\n'
+        '  <title id="title">Venusta</title>\n'
+        f'  <rect width="108" height="108" rx="25" fill="{BACKGROUND}"/>\n'
+        f'  <image x="18" y="18" width="72" height="72" href="data:image/png;base64,{data}"/>\n'
+        "</svg>\n"
+    )
+
+
 def main() -> None:
     if len(sys.argv) > 1:
         full = Image.open(sys.argv[1]).convert("RGB")
@@ -69,6 +93,9 @@ def main() -> None:
     logo = RES / "drawable-nodpi"
     logo.mkdir(exist_ok=True)
     disc.resize((LOGO_PX, LOGO_PX), Image.LANCZOS).save(logo / "venusta_logo.png", optimize=True)
+    svg = svg_icon(disc)
+    for target in SVG_TARGETS:
+        target.write_text(svg, encoding="utf-8")
 
 
 if __name__ == "__main__":
