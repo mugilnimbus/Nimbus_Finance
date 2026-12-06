@@ -20,7 +20,7 @@ dependencies {
     implementation("io.ktor:ktor-server-netty-jvm:3.5.2")
     implementation("io.ktor:ktor-server-content-negotiation-jvm:3.5.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:3.5.2")
-    implementation("io.ktor:ktor-server-status-pages-jvm:3.5.2")
+    implementation("io.ktor:ktor-server-status-pages-jvm:3.6.2")
     implementation("io.ktor:ktor-server-call-logging-jvm:3.5.2")
     implementation("com.zaxxer:HikariCP:5.1.0")
     implementation("org.postgresql:postgresql:42.7.4")
