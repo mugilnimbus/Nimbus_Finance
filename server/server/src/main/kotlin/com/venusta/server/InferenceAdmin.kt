@@ -51,7 +51,9 @@ internal data class InferenceRuntimeSettings(
     val fitTargetMiB: Int = 1_024,
     val flashAttention: String = "auto",
     val cacheTypeK: String = "f16",
-    val cacheTypeV: String = "f16"
+    val cacheTypeV: String = "f16",
+    /** Seconds without a request before the engine unloads the model and frees GPU memory; 0 keeps it loaded. */
+    val idleUnloadSeconds: Int = 300
 )
 
 @Serializable
@@ -173,6 +175,7 @@ internal class InferenceAdminService(
         require(value.fitTargetMiB in 128..16_384) { "Fit target must be 128-16384 MiB" }
         require(value.flashAttention in setOf("on", "off", "auto")) { "Choose a valid Flash Attention mode" }
         require(value.cacheTypeK in CACHE_TYPES && value.cacheTypeV in CACHE_TYPES) { "Choose a supported KV cache type" }
+        require(value.idleUnloadSeconds == 0 || value.idleUnloadSeconds in 30..86_400) { "Idle unload must be 0 (never) or 30-86400 seconds" }
         return value.copy(
             activeModel = value.activeModel.trim(),
             reasoningEffort = value.reasoningEffort.trim().lowercase(),
@@ -213,6 +216,8 @@ internal class InferenceAdminService(
         appendLine("cont-batching = on")
         appendLine("metrics = on")
         appendLine("webui = off")
+        // The engine unloads the model after this idle time and loads it again on the next request.
+        appendLine("sleep-idle-seconds = ${if (settings.idleUnloadSeconds == 0) -1 else settings.idleUnloadSeconds}")
         appendLine()
         localModels().forEach { (id, fileName) ->
             appendLine("[$id]")

@@ -244,7 +244,7 @@ byId("inferenceSettings").addEventListener("submit", async (event) => {
     batchSize: Number(form.get("batchSize")), microBatchSize: Number(form.get("microBatchSize")), gpuLayers: String(form.get("gpuLayers")).trim().toLowerCase(),
     splitMode: form.get("splitMode"), tensorSplit: String(form.get("tensorSplit")).trim(), mainGpu: Number(form.get("mainGpu")),
     fitToMemory: form.has("fitToMemory"), fitTargetMiB: Number(form.get("fitTargetMiB")), flashAttention: form.get("flashAttention"),
-    cacheTypeK: form.get("cacheTypeK"), cacheTypeV: form.get("cacheTypeV")
+    cacheTypeK: form.get("cacheTypeK"), cacheTypeV: form.get("cacheTypeV"), idleUnloadSeconds: Number(form.get("idleUnloadSeconds"))
   };
   try {
     state.inference = await request("/v1/dashboard/admin/inference/settings", { method: "POST", body: JSON.stringify(payload) });

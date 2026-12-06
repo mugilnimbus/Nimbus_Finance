@@ -172,6 +172,7 @@
                 <label>Flash Attention<select name="flashAttention"><option>auto</option><option>on</option><option>off</option></select></label>
                 <label>Key cache<select name="cacheTypeK"><option>f16</option><option>q8_0</option><option>q4_0</option><option>q5_0</option><option>f32</option><option>bf16</option></select></label>
                 <label>Value cache<select name="cacheTypeV"><option>f16</option><option>q8_0</option><option>q4_0</option><option>q5_0</option><option>f32</option><option>bf16</option></select></label>
+                <label title="The model unloads after this many seconds without a request, which frees GPU memory. The next request loads it again. 0 keeps it loaded.">Unload after idle (s, 0 = never)<input name="idleUnloadSeconds" type="number" min="0" max="86400" step="30" required></label>
               </div>
               <label class="toggle-line"><input name="fitToMemory" type="checkbox"><span><strong>Fit to available memory</strong><small>Let the engine adjust offload and context to preserve the selected free-memory target.</small></span></label>
               <div class="button-row">
