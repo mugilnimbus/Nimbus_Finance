@@ -32,4 +32,4 @@ On the phone, Venusta calls the separate Nimbus AI app through a Binder service 
 |---|---|
 | ✅ Benefit | No prompt or answer leaves devices the user trusts |
 | ⚠️ Cost | Both apps must be signed with the same key, so both are built on one computer |
-| ✅ Benefit | The server model unloads after 5 idle minutes (dashboard setting) and frees GPU memory; the next request loads it again in a few seconds |
+| ✅ Benefit | The server model unloads after 5 idle minutes (dashboard setting) and frees GPU memory; the next request loads it again (2 s to 16 s, by model size) |
